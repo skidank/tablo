@@ -37,9 +37,11 @@ struct ContentView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     model.refresh(host: host)
+                    model.loadGuide(force: true)
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
+                .help("Refresh channels, recordings, and guide data")
                 .disabled(model.isLoading)
             }
         }

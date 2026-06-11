@@ -108,13 +108,6 @@ struct GuideView: View {
             if model.isGuideLoading {
                 ProgressView().controlSize(.small)
             }
-            Button {
-                model.loadGuide()
-            } label: {
-                Label("Reload Guide", systemImage: "arrow.clockwise")
-                    .labelStyle(.iconOnly)
-            }
-            .disabled(model.isGuideLoading)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
