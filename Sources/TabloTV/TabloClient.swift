@@ -61,7 +61,21 @@ struct TabloClient {
         let lossy: [Lossy<GuideAiring>] = try await get(
             "/views/livetv/channels/\(channelId)?start=\(TabloDates.queryString(start))&duration=\(durationSeconds)"
         )
-        return lossy.compactMap(\.value)
+        var airings = lossy.compactMap(\.value)
+
+        // Sports events come back from this view with no airing_details at
+        // all (no start time/duration), which would drop them from the grid.
+        // The full object via /batch has the times — merge those in.
+        let missingPaths = airings.filter { $0.airingDetails?.datetime == nil }.map(\.path)
+        if !missingPaths.isEmpty,
+           let full: [String: GuideAiring] = try? await batch(missingPaths) {
+            for i in airings.indices where airings[i].airingDetails?.datetime == nil {
+                guard let fullAiring = full[airings[i].path] else { continue }
+                airings[i].airingDetails = fullAiring.airingDetails
+                if airings[i].event == nil { airings[i].event = fullAiring.event }
+            }
+        }
+        return airings
     }
 
     /// Episode/event description, fetched lazily for the guide popover.

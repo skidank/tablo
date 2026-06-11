@@ -145,21 +145,25 @@ struct GuideAiring: Decodable, Identifiable {
     let title: String?
     let seasonNumber: Int?
     let episodeNumber: Int?
-    let airingDetails: AiringDetails?
+    // var: sports events arrive from the live-tv view without airing_details;
+    // these get merged in from the full /batch object.
+    var airingDetails: AiringDetails?
     let qualifiers: [String]?
     var schedule: ScheduleInfo?
     let series: ShowRef?
     let movie: ShowRef?
     let sport: ShowRef?
+    var event: EventInfo?
 
     var id: String { path }
 
     var showTitle: String {
-        airingDetails?.showTitle ?? series?.title ?? movie?.title ?? sport?.title ?? "Untitled"
+        airingDetails?.showTitle ?? series?.title ?? movie?.title ?? sport?.title
+            ?? event?.title ?? "Untitled"
     }
 
     var episodeTitle: String? {
-        guard let t = title, !t.isEmpty, t != showTitle else { return nil }
+        guard let t = title ?? event?.title, !t.isEmpty, t != showTitle else { return nil }
         return t
     }
 
