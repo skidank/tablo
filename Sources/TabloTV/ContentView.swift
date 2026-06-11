@@ -108,7 +108,9 @@ struct RecordingsView: View {
                                         model.downloads[rec.path] = nil
                                         model.download(rec)
                                     }
-                                case .remuxing, nil:
+                                case .remuxing:
+                                    EmptyView()  // brief, uncancellable local step
+                                case nil:
                                     if rec.videoDetails?.state == "finished" {
                                         Button("Download") { model.download(rec) }
                                     }

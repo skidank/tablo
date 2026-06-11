@@ -31,6 +31,7 @@ final class AppModel: ObservableObject {
     // Shown inline in the Scheduled view, never as a modal alert — this
     // load runs in the background (e.g. while downloads keep the device busy).
     @Published var upcomingError: String?
+    private var upcomingTask: Task<Void, Never>?
 
     // Downloads, keyed by recording path. One at a time, FIFO.
     @Published var downloads: [String: DownloadState] = [:]
@@ -120,14 +121,14 @@ final class AppModel: ObservableObject {
         let start = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 1800).rounded(.down) * 1800)
         guideStart = start
 
-        var chans = channels
-        if chans.isEmpty, let refresh = refreshTask {
-            // The main refresh is already fetching channels; reuse its work
-            // instead of issuing duplicate requests.
+        // Wait for any in-flight refresh so we load against the channel list
+        // it's about to publish (e.g. after a rescan) rather than a stale
+        // snapshot — and to avoid duplicating its requests at launch.
+        if let refresh = refreshTask {
             await refresh.value
             guard generation == guideGeneration else { return }
-            chans = channels
         }
+        var chans = channels
         if chans.isEmpty {
             chans = (try? await client.channels()) ?? []
             guard generation == guideGeneration else { return }
@@ -185,6 +186,8 @@ final class AppModel: ObservableObject {
             if on {
                 await loadUpcoming()
             } else {
+                // Kill any in-flight load so it can't resurrect this airing.
+                upcomingTask?.cancel()
                 upcoming.removeAll { $0.path == airing.path }
             }
         } catch {
@@ -192,21 +195,33 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Cancel-and-replace, like refresh: a stale in-flight load must never
+    /// overwrite the list after the user cancels a recording from it.
     func loadUpcoming() async {
-        isUpcomingLoading = true
-        defer { isUpcomingLoading = false }
-        do {
-            upcoming = try await client.scheduledAirings()
-            upcomingError = nil
-        } catch {
-            upcomingError = error.localizedDescription
+        upcomingTask?.cancel()
+        let task = Task {
+            isUpcomingLoading = true
+            defer { if !Task.isCancelled { isUpcomingLoading = false } }
+            do {
+                let list = try await client.scheduledAirings()
+                guard !Task.isCancelled else { return }
+                upcoming = list
+                upcomingError = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                upcomingError = error.localizedDescription
+            }
         }
+        upcomingTask = task
+        await task.value
     }
 
     /// Cancel from the Scheduled list; also clears the dot in the guide.
     func cancelScheduled(_ airing: GuideAiring) async {
         do {
             _ = try await client.setScheduled(false, airingPath: airing.path)
+            // Kill any in-flight load so it can't resurrect this airing.
+            upcomingTask?.cancel()
             upcoming.removeAll { $0.path == airing.path }
             if let chId = airing.airingDetails?.channel?.objectId,
                var list = guideAirings[chId],
@@ -295,7 +310,16 @@ final class AppModel: ObservableObject {
 
     private func performDownload(_ recording: RecordingEpisode) async {
         let directory = Self.downloadsDirectory
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch {
+            // e.g. the chosen folder is on an unplugged external drive.
+            downloads[recording.path] = DownloadState(
+                phase: .failed,
+                message: "Downloads folder \(directory.path) is unavailable — choose another in Settings (⌘,)."
+            )
+            return
+        }
         downloads[recording.path] = DownloadState(phase: .downloading)
         let downloader = TabloDownloader(client: client)
         let path = recording.path

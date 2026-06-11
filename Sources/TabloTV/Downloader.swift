@@ -58,7 +58,9 @@ struct TabloDownloader {
 
         let totalBytes = spans.compactMap(\.length).reduce(0, +)
         let outputURL = Self.uniqueOutputURL(for: recording, in: directory, ext: "ts")
-        FileManager.default.createFile(atPath: outputURL.path, contents: nil)
+        guard FileManager.default.createFile(atPath: outputURL.path, contents: nil) else {
+            throw TabloError(message: "Couldn't create a file in \(directory.path). Check the downloads folder in Settings (⌘,).")
+        }
         let handle = try FileHandle(forWritingTo: outputURL)
 
         do {
@@ -66,23 +68,34 @@ struct TabloDownloader {
             for (index, span) in spans.enumerated() {
                 try Task.checkCancellation()
                 var req = URLRequest(url: span.url, timeoutInterval: 120)
+                let isRanged = span.start != nil && span.end != nil
                 if let s = span.start, let e = span.end {
                     req.setValue("bytes=\(s)-\(e - 1)", forHTTPHeaderField: "Range")
                 }
                 let (tempURL, response) = try await URLSession.shared.download(for: req)
                 defer { try? FileManager.default.removeItem(at: tempURL) }
-                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                    throw TabloError(message: "Stream chunk fetch failed (HTTP \(http.statusCode)).")
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if isRanged {
+                    // A 200 here would be the whole chunk file — appending it
+                    // per-span silently corrupts the output. Require 206.
+                    guard status == 206 else {
+                        throw TabloError(message: "Device ignored a Range request (HTTP \(status)).")
+                    }
+                } else if !(200..<300).contains(status) {
+                    throw TabloError(message: "Stream chunk fetch failed (HTTP \(status)).")
                 }
                 let reader = try FileHandle(forReadingFrom: tempURL)
                 defer { try? reader.close() }
                 while let chunk = try reader.read(upToCount: 4 << 20), !chunk.isEmpty {
                     try handle.write(contentsOf: chunk)
                     written += chunk.count
+                    // Per-chunk progress: short recordings are only 1-2 merged
+                    // spans, so per-span updates would sit at 0% for minutes.
+                    if totalBytes > 0 {
+                        progress(min(Double(written) / Double(totalBytes), 1))
+                    }
                 }
-                if totalBytes > 0 {
-                    progress(min(Double(written) / Double(totalBytes), 1))
-                } else {
+                if totalBytes == 0 {
                     progress(Double(index + 1) / Double(spans.count))
                 }
             }
@@ -170,31 +183,55 @@ struct TabloDownloader {
 
     /// Lossless remux .ts → .mp4 (copy codecs). Deletes the input on success.
     static func remux(_ input: URL, ffmpeg: URL) async throws -> URL {
-        let output = input.deletingPathExtension().appendingPathExtension("mp4")
+        // Uniquify the .mp4 separately: the .ts name being free doesn't mean
+        // the .mp4 is (successful remuxes delete their .ts), and clobbering
+        // an existing download would lose user data.
+        let dir = input.deletingLastPathComponent()
+        let base = input.deletingPathExtension().lastPathComponent
+        var output = dir.appendingPathComponent(base).appendingPathExtension("mp4")
+        var counter = 2
+        while FileManager.default.fileExists(atPath: output.path) {
+            output = dir.appendingPathComponent("\(base) (\(counter))").appendingPathExtension("mp4")
+            counter += 1
+        }
+
+        // stderr goes to a temp file, not a pipe: a glitchy OTA stream makes
+        // -c copy spew per-packet errors, and an unread pipe fills its 64KB
+        // buffer and deadlocks ffmpeg mid-write — hanging the whole queue.
+        let errURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tablotv-ffmpeg-\(UUID().uuidString).log")
+        FileManager.default.createFile(atPath: errURL.path, contents: nil)
+        let errHandle = try FileHandle(forWritingTo: errURL)
+        defer {
+            try? errHandle.close()
+            try? FileManager.default.removeItem(at: errURL)
+        }
+
         let process = Process()
         process.executableURL = ffmpeg
         process.arguments = [
-            "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            "-nostdin", "-hide_banner", "-loglevel", "error",
             "-i", input.path,
             "-c", "copy", "-movflags", "+faststart",
             output.path,
         ]
-        let errPipe = Pipe()
-        process.standardError = errPipe
-        process.standardOutput = Pipe()
+        process.standardError = errHandle
+        process.standardOutput = FileHandle.nullDevice
 
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             process.terminationHandler = { p in
                 if p.terminationStatus == 0 {
                     cont.resume()
                 } else {
-                    let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                    let err = (try? String(contentsOf: errURL, encoding: .utf8)) ?? ""
                     cont.resume(throwing: TabloError(message: "ffmpeg failed: \(err.prefix(300))"))
                 }
             }
             do {
                 try process.run()
             } catch {
+                // Never started — the termination handler won't fire.
+                process.terminationHandler = nil
                 cont.resume(throwing: error)
             }
         }
