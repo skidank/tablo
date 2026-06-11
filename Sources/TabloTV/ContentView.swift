@@ -3,11 +3,13 @@ import AppKit
 
 enum SidebarItem: String, Hashable, CaseIterable {
     case guide = "Guide"
+    case upcoming = "Scheduled"
     case recordings = "Recordings"
 
     var icon: String {
         switch self {
         case .guide: return "calendar.day.timeline.left"
+        case .upcoming: return "calendar.badge.clock"
         case .recordings: return "play.rectangle.on.rectangle"
         }
     }
@@ -30,6 +32,7 @@ struct ContentView: View {
         } detail: {
             switch selection ?? .guide {
             case .guide: GuideView()
+            case .upcoming: UpcomingView()
             case .recordings: RecordingsView()
             }
         }

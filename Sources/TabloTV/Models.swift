@@ -38,6 +38,8 @@ struct SnapshotImage: Decodable {
 
 struct AiringDetails: Decodable {
     struct ChannelRef: Decodable {
+        let objectId: Int?
+        let path: String?
         let channel: ChannelInfo?
     }
     let datetime: String?
@@ -154,6 +156,8 @@ struct GuideAiring: Decodable, Identifiable {
     let movie: ShowRef?
     let sport: ShowRef?
     var event: EventInfo?
+    // Present on full /batch objects (used by the Scheduled list).
+    var episode: EpisodeInfo?
 
     var id: String { path }
 
@@ -163,8 +167,14 @@ struct GuideAiring: Decodable, Identifiable {
     }
 
     var episodeTitle: String? {
-        guard let t = title ?? event?.title, !t.isEmpty, t != showTitle else { return nil }
+        guard let t = title ?? episode?.title ?? event?.title,
+              !t.isEmpty, t != showTitle else { return nil }
         return t
+    }
+
+    /// Path of the parent show (series/sport), used for series passes.
+    var showPath: String? {
+        series?.path ?? sport?.path
     }
 
     var start: Date? {
@@ -186,6 +196,11 @@ struct GuideAiringDetail: Decodable {
     let event: EventInfo?
 
     var summary: String? { episode?.description ?? event?.description }
+}
+
+/// Show object subset for series passes: rule is "all", "new", or "none".
+struct ShowScheduleInfo: Decodable {
+    let scheduleRule: String?
 }
 
 struct WatchSession: Decodable {

@@ -91,6 +91,29 @@ struct TabloClient {
         return (try? Self.decoder.decode(GuideAiring.self, from: data))?.schedule
     }
 
+    /// Everything queued to record (including conflicts), soonest first.
+    func scheduledAirings() async throws -> [GuideAiring] {
+        let scheduled: [String] = try await get("/guide/airings?state=scheduled")
+        let conflicted: [String] = (try? await get("/guide/airings?state=conflicted")) ?? []
+        let byPath: [String: GuideAiring] = try await batch(Array(Set(scheduled + conflicted)))
+        return byPath.values.sorted {
+            ($0.airingDetails?.datetime ?? "") < ($1.airingDetails?.datetime ?? "")
+        }
+    }
+
+    /// Current series-pass rule for a show: "all", "new", or "none".
+    func showRule(path: String) async throws -> String? {
+        let info: ShowScheduleInfo = try await get(path)
+        return info.scheduleRule
+    }
+
+    /// Set a series-pass rule ("all" / "new" / "none"). Verified against the
+    /// device: PATCH {show path} {"schedule": rule}.
+    func setShowRule(_ rule: String, path: String) async throws -> String? {
+        let data = try await raw("PATCH", path, body: try JSONEncoder().encode(["schedule": rule]))
+        return (try? Self.decoder.decode(ShowScheduleInfo.self, from: data))?.scheduleRule
+    }
+
     func watch(path: String) async throws -> WatchSession {
         let data = try await raw("POST", path + "/watch", body: nil)
         return try Self.decoder.decode(WatchSession.self, from: data)

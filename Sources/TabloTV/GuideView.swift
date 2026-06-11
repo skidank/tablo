@@ -348,6 +348,8 @@ struct AiringDetailPopover: View {
     let airing: GuideAiring
     let channel: GuideChannel
     @State private var summary: String?
+    @State private var showRule: String?
+    @State private var showRuleLoaded = false
 
     /// Live copy from the model, so the Record button reflects toggles.
     private var current: GuideAiring {
@@ -407,6 +409,29 @@ struct AiringDetailPopover: View {
                         Label("Record", systemImage: "record.circle")
                     }
                 }
+
+                if let showPath = airing.showPath, showRuleLoaded {
+                    Menu {
+                        Button("Record All Episodes") { setRule("all", showPath) }
+                        Button("Record New Episodes Only") { setRule("new", showPath) }
+                        if showRule == "all" || showRule == "new" {
+                            Divider()
+                            Button("Cancel Series Pass", role: .destructive) {
+                                setRule("none", showPath)
+                            }
+                        }
+                    } label: {
+                        switch showRule {
+                        case "all":
+                            Label("Pass: All", systemImage: "rectangle.stack.fill.badge.plus")
+                        case "new":
+                            Label("Pass: New", systemImage: "rectangle.stack.fill.badge.plus")
+                        default:
+                            Label("Series", systemImage: "rectangle.stack.badge.plus")
+                        }
+                    }
+                    .fixedSize()
+                }
             }
             .padding(.top, 2)
         }
@@ -414,6 +439,18 @@ struct AiringDetailPopover: View {
         .frame(width: 300, alignment: .leading)
         .task {
             summary = try? await model.client.airingSummary(path: airing.path)
+            if let showPath = airing.showPath {
+                showRule = try? await model.client.showRule(path: showPath)
+                showRuleLoaded = true
+            }
+        }
+    }
+
+    private func setRule(_ rule: String, _ showPath: String) {
+        Task {
+            if let newRule = await model.setShowRule(rule, showPath: showPath) {
+                showRule = newRule
+            }
         }
     }
 }

@@ -24,6 +24,10 @@ final class AppModel: ObservableObject {
 
     static let guideWindowSeconds = 24 * 3600
 
+    // Everything queued to record, soonest first.
+    @Published var upcoming: [GuideAiring] = []
+    @Published var isUpcomingLoading = false
+
     // Seeded from the persisted setting so early callers (e.g. the Guide,
     // which loads at launch) don't race the first refresh for a valid host.
     private(set) var host: String = UserDefaults.standard.string(forKey: "tabloHost") ?? "192.168.50.27"
@@ -67,6 +71,7 @@ final class AppModel: ObservableObject {
             channels = c
             recordings = r
             localPositions = [:]
+            Task { await loadUpcoming() }
         } catch is CancellationError {
             return
         } catch {
@@ -158,8 +163,54 @@ final class AppModel: ObservableObject {
                 list[idx].schedule = newSchedule ?? ScheduleInfo(state: on ? "scheduled" : "none")
                 guideAirings[channelId] = list
             }
+            if on {
+                await loadUpcoming()
+            } else {
+                upcoming.removeAll { $0.path == airing.path }
+            }
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    func loadUpcoming() async {
+        isUpcomingLoading = true
+        defer { isUpcomingLoading = false }
+        do {
+            upcoming = try await client.scheduledAirings()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Cancel from the Scheduled list; also clears the dot in the guide.
+    func cancelScheduled(_ airing: GuideAiring) async {
+        do {
+            _ = try await client.setScheduled(false, airingPath: airing.path)
+            upcoming.removeAll { $0.path == airing.path }
+            if let chId = airing.airingDetails?.channel?.objectId,
+               var list = guideAirings[chId],
+               let idx = list.firstIndex(where: { $0.path == airing.path }) {
+                list[idx].schedule = ScheduleInfo(state: "none")
+                guideAirings[chId] = list
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Set a series-pass rule and refresh everything it affects.
+    /// Returns the rule now in effect, or nil on failure.
+    func setShowRule(_ rule: String, showPath: String) async -> String? {
+        do {
+            let newRule = try await client.setShowRule(rule, path: showPath)
+            await loadUpcoming()
+            // Scheduled-state dots across the whole grid may have changed.
+            loadGuide(force: true)
+            return newRule ?? rule
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
         }
     }
 
