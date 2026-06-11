@@ -55,6 +55,28 @@ struct TabloClient {
         }
     }
 
+    /// Grid data: all airings on one channel within a time window. Lossy
+    /// per-element decode so one odd airing can't blank the whole channel.
+    func guideAirings(channelId: Int, start: Date, durationSeconds: Int) async throws -> [GuideAiring] {
+        let lossy: [Lossy<GuideAiring>] = try await get(
+            "/views/livetv/channels/\(channelId)?start=\(TabloDates.queryString(start))&duration=\(durationSeconds)"
+        )
+        return lossy.compactMap(\.value)
+    }
+
+    /// Episode/event description, fetched lazily for the guide popover.
+    func airingSummary(path: String) async throws -> String? {
+        let detail: GuideAiringDetail = try await get(path)
+        return detail.summary
+    }
+
+    /// Schedule or cancel a recording of a guide airing. Returns the new
+    /// schedule state. Same call the official Kodi addon makes.
+    func setScheduled(_ on: Bool, airingPath: String) async throws -> ScheduleInfo? {
+        let data = try await raw("PATCH", airingPath, body: try JSONEncoder().encode(["scheduled": on]))
+        return (try? Self.decoder.decode(GuideAiring.self, from: data))?.schedule
+    }
+
     func watch(path: String) async throws -> WatchSession {
         let data = try await raw("POST", path + "/watch", body: nil)
         return try Self.decoder.decode(WatchSession.self, from: data)

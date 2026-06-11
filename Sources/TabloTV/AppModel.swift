@@ -14,7 +14,19 @@ final class AppModel: ObservableObject {
     /// a full refresh. Cleared on refresh (the Tablo is then authoritative).
     @Published private(set) var localPositions: [String: Int] = [:]
 
-    private(set) var host: String = ""
+    // Guide grid: channel object_id -> airings for the loaded window.
+    @Published var guideAirings: [Int: [GuideAiring]] = [:]
+    @Published var guideStart: Date?
+    @Published var isGuideLoading = false
+    /// Bumped on every load; in-flight loads from an older generation
+    /// (e.g. for a previous host) discard their writes.
+    private var guideGeneration = 0
+
+    static let guideWindowSeconds = 24 * 3600
+
+    // Seeded from the persisted setting so early callers (e.g. the Guide,
+    // which loads at launch) don't race the first refresh for a valid host.
+    private(set) var host: String = UserDefaults.standard.string(forKey: "tabloHost") ?? "192.168.50.27"
     private var refreshTask: Task<Void, Never>?
 
     var client: TabloClient { TabloClient(host: host) }
@@ -33,7 +45,15 @@ final class AppModel: ObservableObject {
     }
 
     private func performRefresh(host: String) async {
+        let hostChanged = host != self.host
         self.host = host
+        if hostChanged {
+            // The guide still holds the previous device's data; drop it and
+            // reload for the new host (waits on this refresh's channels).
+            guideAirings = [:]
+            guideStart = nil
+            loadGuide(force: true)
+        }
         isLoading = true
         errorMessage = nil
         do {
@@ -54,6 +74,93 @@ final class AppModel: ObservableObject {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+
+    /// Loads 24h of guide data for every channel, a few channels at a time
+    /// to avoid hammering the device. Runs in a model-owned task so a view
+    /// disappearing (or republishing `channels`) can't cancel it mid-load.
+    /// `force` supersedes an in-flight load (used when the host changes).
+    func loadGuide(force: Bool = false) {
+        if isGuideLoading && !force { return }
+        guideGeneration += 1
+        let generation = guideGeneration
+        isGuideLoading = true
+        Task {
+            await performGuideLoad(generation: generation)
+            if generation == guideGeneration { isGuideLoading = false }
+        }
+    }
+
+    private func performGuideLoad(generation: Int) async {
+        let client = client
+        let start = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 1800).rounded(.down) * 1800)
+        guideStart = start
+
+        var chans = channels
+        if chans.isEmpty, let refresh = refreshTask {
+            // The main refresh is already fetching channels; reuse its work
+            // instead of issuing duplicate requests.
+            await refresh.value
+            guard generation == guideGeneration else { return }
+            chans = channels
+        }
+        if chans.isEmpty {
+            chans = (try? await client.channels()) ?? []
+            guard generation == guideGeneration else { return }
+            if channels.isEmpty { channels = chans }
+        }
+
+        // Publish each batch as it lands so the grid fills in progressively.
+        var loadedAny = false
+        var index = 0
+        let concurrency = 6
+        while index < chans.count {
+            let slice = chans[index..<min(index + concurrency, chans.count)]
+            index += concurrency
+            await withTaskGroup(of: (Int, [GuideAiring])?.self) { group in
+                for ch in slice {
+                    group.addTask {
+                        guard let airings = try? await client.guideAirings(
+                            channelId: ch.objectId,
+                            start: start,
+                            durationSeconds: Self.guideWindowSeconds
+                        ) else { return nil }
+                        return (ch.objectId, airings)
+                    }
+                }
+                for await pair in group {
+                    guard generation == guideGeneration else { continue }
+                    if let (id, airings) = pair {
+                        guideAirings[id] = airings
+                        loadedAny = true
+                    }
+                }
+            }
+            guard generation == guideGeneration else { return }
+        }
+
+        // Drop guide data for channels that no longer exist (e.g. rescan).
+        let known = Set(chans.map(\.objectId))
+        guideAirings = guideAirings.filter { known.contains($0.key) }
+
+        if !loadedAny && !chans.isEmpty {
+            errorMessage = "Couldn't load guide data from the Tablo."
+        }
+    }
+
+    func toggleSchedule(_ airing: GuideAiring, channelId: Int) async {
+        // A conflicted airing is still scheduled — toggling it must cancel.
+        let on = !(airing.isScheduled || airing.isConflicted)
+        do {
+            let newSchedule = try await client.setScheduled(on, airingPath: airing.path)
+            if var list = guideAirings[channelId],
+               let idx = list.firstIndex(where: { $0.path == airing.path }) {
+                list[idx].schedule = newSchedule ?? ScheduleInfo(state: on ? "scheduled" : "none")
+                guideAirings[channelId] = list
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     func delete(_ recording: RecordingEpisode) async {

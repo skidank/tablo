@@ -127,6 +127,63 @@ struct RecordingEpisode: Decodable, Identifiable {
     }
 }
 
+// MARK: - Guide
+
+struct ScheduleInfo: Decodable {
+    let state: String?
+}
+
+struct ShowRef: Decodable {
+    let title: String?
+    let path: String?
+}
+
+/// One airing as returned by `/views/livetv/channels/{id}?start=...&duration=...`
+/// (the same endpoint the official Kodi addon's grid uses).
+struct GuideAiring: Decodable, Identifiable {
+    let path: String
+    let title: String?
+    let seasonNumber: Int?
+    let episodeNumber: Int?
+    let airingDetails: AiringDetails?
+    let qualifiers: [String]?
+    var schedule: ScheduleInfo?
+    let series: ShowRef?
+    let movie: ShowRef?
+    let sport: ShowRef?
+
+    var id: String { path }
+
+    var showTitle: String {
+        airingDetails?.showTitle ?? series?.title ?? movie?.title ?? sport?.title ?? "Untitled"
+    }
+
+    var episodeTitle: String? {
+        guard let t = title, !t.isEmpty, t != showTitle else { return nil }
+        return t
+    }
+
+    var start: Date? {
+        airingDetails?.datetime.flatMap(TabloDates.parse)
+    }
+
+    var end: Date? {
+        guard let s = start, let d = airingDetails?.duration else { return nil }
+        return s.addingTimeInterval(TimeInterval(d))
+    }
+
+    var isScheduled: Bool { schedule?.state == "scheduled" }
+    var isConflicted: Bool { schedule?.state == "conflict" }
+}
+
+/// Full airing object fetched lazily for the detail popover.
+struct GuideAiringDetail: Decodable {
+    let episode: EpisodeInfo?
+    let event: EventInfo?
+
+    var summary: String? { episode?.description ?? event?.description }
+}
+
 struct WatchSession: Decodable {
     let token: String?
     let expires: String?
@@ -152,6 +209,11 @@ enum TabloDates {
             if let d = f.date(from: s) { return d }
         }
         return nil
+    }
+
+    /// Format for `start=` query parameters, e.g. "2026-06-11T03:30Z".
+    static func queryString(_ date: Date) -> String {
+        formatters[1].string(from: date)
     }
 }
 

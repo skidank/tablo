@@ -2,12 +2,12 @@ import SwiftUI
 import AppKit
 
 enum SidebarItem: String, Hashable, CaseIterable {
-    case live = "Live TV"
+    case guide = "Guide"
     case recordings = "Recordings"
 
     var icon: String {
         switch self {
-        case .live: return "antenna.radiowaves.left.and.right"
+        case .guide: return "calendar.day.timeline.left"
         case .recordings: return "play.rectangle.on.rectangle"
         }
     }
@@ -16,7 +16,7 @@ enum SidebarItem: String, Hashable, CaseIterable {
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("tabloHost") private var host = "192.168.50.27"
-    @State private var selection: SidebarItem? = .recordings
+    @State private var selection: SidebarItem? = .guide
 
     var body: some View {
         NavigationSplitView {
@@ -28,8 +28,8 @@ struct ContentView: View {
                 serverFooter
             }
         } detail: {
-            switch selection ?? .recordings {
-            case .live: LiveTVView()
+            switch selection ?? .guide {
+            case .guide: GuideView()
             case .recordings: RecordingsView()
             }
         }
@@ -79,55 +79,6 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
-    }
-}
-
-// MARK: - Live TV
-
-struct LiveTVView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        List(model.channels) { ch in
-            HStack(spacing: 12) {
-                Text(ch.channel.displayNumber)
-                    .font(.title3.monospacedDigit())
-                    .frame(width: 60, alignment: .trailing)
-                VStack(alignment: .leading) {
-                    Text(ch.channel.displayName)
-                        .font(.headline)
-                    HStack(spacing: 6) {
-                        if let network = ch.channel.network {
-                            Text(network)
-                        }
-                        if let res = ch.channel.resolution {
-                            Text(res.replacingOccurrences(of: "hd_", with: "") + (res.hasPrefix("hd") ? "p HD" : ""))
-                        }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button {
-                    model.nowPlaying = WatchTarget(
-                        path: ch.path,
-                        title: "\(ch.channel.displayNumber) \(ch.channel.displayName)",
-                        isLive: true
-                    )
-                    openWindow(id: "player")
-                } label: {
-                    Label("Watch", systemImage: "play.fill")
-                }
-            }
-            .padding(.vertical, 4)
-        }
-        .overlay {
-            if model.channels.isEmpty && !model.isLoading {
-                ContentUnavailableView("No channels", systemImage: "antenna.radiowaves.left.and.right.slash")
-            }
-        }
-        .navigationTitle("Live TV")
     }
 }
 

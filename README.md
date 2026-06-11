@@ -11,13 +11,17 @@ local REST API on port **8885**:
 - `GET /server/info` — device identity
 - `GET /guide/channels`, `GET /recordings/airings` — lists of object paths
 - `POST /batch` — bulk metadata lookup for a JSON array of paths
+- `GET /views/livetv/channels/{id}?start=...&duration=...` — guide grid
+  airings for one channel (the same endpoint the official apps' grid uses)
+- `PATCH {airing path}` with `{"scheduled": true|false}` — schedule or
+  cancel a recording
 - `POST {path}/watch` — starts a session and returns an HLS `playlist_url`
   served by the device itself (port 80)
 - `GET /images/{id}` — cover art / snapshots
 - `DELETE {recording path}` — delete a recording
 
 The app browses with URLSession and plays the HLS streams with AVKit's
-`VideoPlayer` (AVPlayer handles HLS natively).
+`AVPlayerView` (AVPlayer handles HLS natively).
 
 ## Build & run
 
