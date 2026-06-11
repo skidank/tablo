@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -27,6 +28,24 @@ final class AppModel: ObservableObject {
     // Everything queued to record, soonest first.
     @Published var upcoming: [GuideAiring] = []
     @Published var isUpcomingLoading = false
+    // Shown inline in the Scheduled view, never as a modal alert — this
+    // load runs in the background (e.g. while downloads keep the device busy).
+    @Published var upcomingError: String?
+
+    // Downloads, keyed by recording path. One at a time, FIFO.
+    @Published var downloads: [String: DownloadState] = [:]
+    private var downloadQueue: [RecordingEpisode] = []
+    private var currentDownloadPath: String?
+    private var currentDownloadTask: Task<Void, Never>?
+
+    static var downloadsDirectory: URL {
+        if let path = UserDefaults.standard.string(forKey: "downloadDirectory"), !path.isEmpty {
+            return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
+        }
+        return FileManager.default
+            .homeDirectoryForCurrentUser
+            .appendingPathComponent("Movies/Tablo")
+    }
 
     // Seeded from the persisted setting so early callers (e.g. the Guide,
     // which loads at launch) don't race the first refresh for a valid host.
@@ -178,8 +197,9 @@ final class AppModel: ObservableObject {
         defer { isUpcomingLoading = false }
         do {
             upcoming = try await client.scheduledAirings()
+            upcomingError = nil
         } catch {
-            errorMessage = error.localizedDescription
+            upcomingError = error.localizedDescription
         }
     }
 
@@ -238,6 +258,75 @@ final class AppModel: ObservableObject {
         localPositions[path] = 0
         let client = client
         Task { try? await client.markWatched(path: path) }
+    }
+
+    // MARK: - Downloads
+
+    func download(_ recording: RecordingEpisode) {
+        if let state = downloads[recording.path],
+           state.phase == .queued || state.phase == .downloading || state.phase == .remuxing {
+            return
+        }
+        downloads[recording.path] = DownloadState(phase: .queued)
+        downloadQueue.append(recording)
+        processDownloadQueueIfIdle()
+    }
+
+    func cancelDownload(_ recording: RecordingEpisode) {
+        if currentDownloadPath == recording.path {
+            currentDownloadTask?.cancel()
+        } else {
+            downloadQueue.removeAll { $0.path == recording.path }
+            downloads[recording.path] = nil
+        }
+    }
+
+    private func processDownloadQueueIfIdle() {
+        guard currentDownloadPath == nil, !downloadQueue.isEmpty else { return }
+        let recording = downloadQueue.removeFirst()
+        currentDownloadPath = recording.path
+        currentDownloadTask = Task {
+            await performDownload(recording)
+            currentDownloadPath = nil
+            currentDownloadTask = nil
+            processDownloadQueueIfIdle()
+        }
+    }
+
+    private func performDownload(_ recording: RecordingEpisode) async {
+        let directory = Self.downloadsDirectory
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        downloads[recording.path] = DownloadState(phase: .downloading)
+        let downloader = TabloDownloader(client: client)
+        let path = recording.path
+        do {
+            var url = try await downloader.download(recording: recording, to: directory) { progress in
+                Task { @MainActor in
+                    self.downloads[path]?.progress = progress
+                }
+            }
+            if let ffmpeg = TabloDownloader.findFFmpeg() {
+                downloads[path]?.phase = .remuxing
+                if let mp4 = try? await TabloDownloader.remux(url, ffmpeg: ffmpeg) {
+                    url = mp4
+                }
+                // Remux failure keeps the playable .ts — not worth failing over.
+            }
+            // Done: reveal the file in Finder and clear the row state (it
+            // wouldn't survive an app restart anyway).
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            downloads[path] = nil
+        } catch {
+            // Cancellation surfaces as CancellationError from
+            // Task.checkCancellation but as URLError(.cancelled) from
+            // URLSession — treat both as "reset to downloadable".
+            if Task.isCancelled || error is CancellationError
+                || (error as? URLError)?.code == .cancelled {
+                downloads[path] = nil
+            } else {
+                downloads[path] = DownloadState(phase: .failed, message: error.localizedDescription)
+            }
+        }
     }
 
     /// Recordings grouped by show, groups ordered by most recent recording.

@@ -161,7 +161,9 @@ struct TabloClient {
         guard let url = URL(string: base.absoluteString + path) else {
             throw TabloError(message: "Bad URL for \(path)")
         }
-        var req = URLRequest(url: url, timeoutInterval: 15)
+        // Generous timeout: the device gets slow to respond while it's
+        // serving large download chunks.
+        var req = URLRequest(url: url, timeoutInterval: 30)
         req.httpMethod = method
         req.httpBody = body
         let (data, response) = try await URLSession.shared.data(for: req)

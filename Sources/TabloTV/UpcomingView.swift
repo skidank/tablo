@@ -35,6 +35,14 @@ struct UpcomingView: View {
             if model.upcoming.isEmpty {
                 if model.isUpcomingLoading {
                     ProgressView()
+                } else if let error = model.upcomingError {
+                    ContentUnavailableView {
+                        Label("Couldn't load schedule", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("Retry") { Task { await model.loadUpcoming() } }
+                    }
                 } else {
                     ContentUnavailableView(
                         "Nothing scheduled",

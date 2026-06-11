@@ -100,6 +100,20 @@ struct RecordingsView: View {
                     ForEach(group.episodes) { rec in
                         RecordingRow(recording: rec)
                             .contextMenu {
+                                switch model.downloads[rec.path]?.phase {
+                                case .queued, .downloading:
+                                    Button("Cancel Download") { model.cancelDownload(rec) }
+                                case .failed:
+                                    Button("Retry Download") {
+                                        model.downloads[rec.path] = nil
+                                        model.download(rec)
+                                    }
+                                case .remuxing, nil:
+                                    if rec.videoDetails?.state == "finished" {
+                                        Button("Download") { model.download(rec) }
+                                    }
+                                }
+                                Divider()
                                 Button("Delete Recording…", role: .destructive) {
                                     pendingDelete = rec
                                 }
@@ -152,6 +166,11 @@ struct RecordingRow: View {
                         .lineLimit(2)
                 }
                 HStack(spacing: 8) {
+                    if recording.videoDetails?.state == "recording" {
+                        Label("Recording", systemImage: "record.circle")
+                            .foregroundStyle(.red)
+                            .help("Recording now — download becomes available when it finishes.")
+                    }
                     if let date = recording.airDate {
                         Text(date, format: .dateTime.month().day().year().hour().minute())
                     }
@@ -171,6 +190,7 @@ struct RecordingRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
+            downloadControl
             Button {
                 model.nowPlaying = WatchTarget(
                     path: recording.path,
@@ -183,6 +203,60 @@ struct RecordingRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var downloadControl: some View {
+        if let state = model.downloads[recording.path] {
+            switch state.phase {
+            case .queued:
+                HStack(spacing: 5) {
+                    Text("Queued")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    cancelButton
+                }
+            case .downloading:
+                HStack(spacing: 5) {
+                    ProgressView(value: state.progress)
+                        .frame(width: 60)
+                    Text("\(Int(state.progress * 100))%")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    cancelButton
+                }
+            case .remuxing:
+                HStack(spacing: 5) {
+                    ProgressView().controlSize(.small)
+                    Text("Remuxing")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            case .failed:
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .help(state.message ?? "Download failed")
+            }
+        } else if recording.videoDetails?.state == "finished" {
+            Button {
+                model.download(recording)
+            } label: {
+                Image(systemName: "arrow.down.circle")
+            }
+            .buttonStyle(.plain)
+            .help("Download to \((AppModel.downloadsDirectory.path as NSString).abbreviatingWithTildeInPath)")
+        }
+    }
+
+    private var cancelButton: some View {
+        Button {
+            model.cancelDownload(recording)
+        } label: {
+            Image(systemName: "xmark.circle.fill")
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help("Cancel download")
     }
 
     @ViewBuilder
