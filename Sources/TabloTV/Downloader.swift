@@ -41,10 +41,7 @@ struct TabloDownloader {
         guard let masterURL = session.playlistURL else {
             throw TabloError(message: "Tablo returned an invalid playlist URL.")
         }
-        let master = try await fetchText(masterURL)
-        guard let variantLine = master.split(separator: "\n").map(String.init)
-                .first(where: { !$0.hasPrefix("#") && !$0.isEmpty }),
-              let variantURL = URL(string: variantLine, relativeTo: masterURL) else {
+        guard let variantURL = try await TabloClient.firstVariant(inMasterAt: masterURL) else {
             throw TabloError(message: "Couldn't find the stream playlist.")
         }
         let playlist = try await fetchText(variantURL)

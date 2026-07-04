@@ -133,6 +133,21 @@ struct TabloClient {
         _ = try await raw("PATCH", path, body: try JSONEncoder().encode(["watched": true]))
     }
 
+    /// First variant URI in an HLS master playlist, resolved absolute. The
+    /// Tablo's masters carry exactly one variant; both the player's session
+    /// keepalive and the downloader need it.
+    static func firstVariant(inMasterAt url: URL) async throws -> URL? {
+        let (data, _) = try await URLSession.shared.data(from: url)
+        guard let text = String(data: data, encoding: .utf8) else { return nil }
+        for rawLine in text.split(whereSeparator: \.isNewline) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if !line.isEmpty, !line.hasPrefix("#") {
+                return URL(string: line, relativeTo: url)?.absoluteURL
+            }
+        }
+        return nil
+    }
+
     // MARK: - Plumbing
 
     private func get<T: Decodable>(_ path: String) async throws -> T {
