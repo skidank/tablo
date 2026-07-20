@@ -99,6 +99,10 @@ struct PlayerScreen: View {
     /// Master playlist of the current watch session, kept for the paused
     /// keepalive.
     @State private var keepaliveURL: URL?
+    /// For live streams, the in-process localhost proxy that windows the
+    /// Tablo's growing playlist so reloads stay cheap over a VPN. Nil for
+    /// recordings, which play straight from the device.
+    @State private var liveProxy: LivePlaylistProxy?
     @State private var hostWindow: NSWindow?
     @State private var pipController: AVPictureInPictureController?
 
@@ -499,10 +503,37 @@ struct PlayerScreen: View {
         do {
             let session = try await TabloClient(host: host).watch(path: target.path)
             guard !Task.isCancelled, model.nowPlaying == target else { return }
-            guard let url = session.playlistURL else {
+            guard let master = session.playlistURL else {
                 throw TabloError(message: "Tablo returned an invalid playlist URL.")
             }
+
+            // Live plays through a localhost proxy that windows the Tablo's
+            // ever-growing playlist (see LivePlaylistProxy) so reloads stay
+            // cheap over a VPN; recordings are finite and play direct. The
+            // keepalive still polls the Tablo playlist itself, not the proxy.
+            let url: URL
+            if target.isLive {
+                let proxy = LivePlaylistProxy(master: master)
+                url = try await proxy.start()
+                guard !Task.isCancelled, model.nowPlaying == target else {
+                    proxy.stop()
+                    return
+                }
+                liveProxy = proxy
+            } else {
+                url = master
+            }
+
             let item = AVPlayerItem(url: url)
+            // Over a high-latency link (e.g. a VPN back home) AVPlayer's
+            // default live buffer is small enough that ordinary jitter drains
+            // it to a stall between the Tablo's 1-second segments. Ask for a
+            // larger forward cushion so transient dips ride through; the
+            // default automaticallyWaitsToMinimizeStalling (true) still refills
+            // before resuming rather than starting dry. This is a hint, capped
+            // by what the tuner has produced ahead of the play head, so it adds
+            // no latency at the live edge — it only helps once we're behind it.
+            item.preferredForwardBufferDuration = 30
             let newPlayer = AVPlayer(playerItem: item)
             newPlayer.volume = Float(volume)
 
@@ -521,9 +552,13 @@ struct PlayerScreen: View {
             // switched streams or closed the window while we were tuning.
             guard !Task.isCancelled, model.nowPlaying == target else {
                 newPlayer.replaceCurrentItem(with: nil)
+                liveProxy?.stop()
+                liveProxy = nil
                 return
             }
-            keepaliveURL = url
+            // Keepalive polls the Tablo playlist directly (not the localhost
+            // proxy), so a paused session stays alive at the source.
+            keepaliveURL = master
             attachObservers(to: newPlayer, item: item, target: target)
             playingTarget = target
             newPlayer.play()
@@ -715,6 +750,8 @@ struct PlayerScreen: View {
         keepaliveTask?.cancel()
         keepaliveTask = nil
         keepaliveURL = nil
+        liveProxy?.stop()
+        liveProxy = nil
         if let failureObserver {
             NotificationCenter.default.removeObserver(failureObserver)
             self.failureObserver = nil

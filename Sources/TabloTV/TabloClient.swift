@@ -148,6 +148,16 @@ struct TabloClient {
         return nil
     }
 
+    /// Parse an `#EXT-X-BYTERANGE:` line's value: `length[@offset]`. The offset is
+    /// optional — per the HLS spec a missing one continues after the previous
+    /// range of the same resource. Shared by the downloader and the live proxy.
+    static func parseByteRange(_ line: String) -> (length: Int, offset: Int?)? {
+        let spec = line.dropFirst("#EXT-X-BYTERANGE:".count)
+        let parts = spec.split(separator: "@")
+        guard let length = parts.first.flatMap({ Int($0) }) else { return nil }
+        return (length, parts.count > 1 ? Int(parts[1]) : nil)
+    }
+
     // MARK: - Plumbing
 
     private func get<T: Decodable>(_ path: String) async throws -> T {

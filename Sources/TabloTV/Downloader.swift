@@ -121,9 +121,8 @@ struct TabloDownloader {
         for raw in playlist.split(separator: "\n") {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("#EXT-X-BYTERANGE:") {
-                let parts = line.dropFirst("#EXT-X-BYTERANGE:".count).split(separator: "@")
-                if let length = parts.first.flatMap({ Int($0) }) {
-                    pendingRange = (length, parts.count > 1 ? Int(parts[1]) : nil)
+                if let range = TabloClient.parseByteRange(line) {
+                    pendingRange = range
                 }
             } else if !line.hasPrefix("#") && !line.isEmpty {
                 guard let url = URL(string: line, relativeTo: base)?.absoluteURL else { continue }
