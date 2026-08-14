@@ -47,6 +47,13 @@ struct TabloClient {
         }
     }
 
+    /// Storage totals. Lossy per-element so one odd drive entry (e.g. a USB
+    /// disk mid-format) can't blank the whole reading.
+    func hardDrives() async throws -> [HardDrive] {
+        let lossy: [Lossy<HardDrive>] = try await get("/server/harddrives")
+        return lossy.compactMap(\.value)
+    }
+
     func recordings() async throws -> [RecordingEpisode] {
         let paths: [String] = try await get("/recordings/airings")
         let byPath: [String: RecordingEpisode] = try await batch(paths)

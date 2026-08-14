@@ -12,6 +12,17 @@ struct ServerInfo: Decodable {
     let model: Model?
 }
 
+/// One entry from `GET /server/harddrives`. Always a list: a legacy Tablo can
+/// pair its internal flash with attached USB/SATA storage. Sizes are bytes.
+/// Only the fields the UI reads are decoded — an unread field arriving in an
+/// unexpected shape would drop the whole (usually only) drive via `Lossy`,
+/// silently hiding the gauge.
+struct HardDrive: Decodable {
+    let connected: Bool?
+    let size: Int64?
+    let free: Int64?
+}
+
 struct ChannelInfo: Decodable {
     let callSign: String?
     let name: String?

@@ -5,6 +5,8 @@ import AppKit
 @MainActor
 final class AppModel: ObservableObject {
     @Published var serverInfo: ServerInfo?
+    @Published private(set) var hardDrives: [HardDrive] = []
+    private var storageTask: Task<Void, Never>?
     @Published var channels: [GuideChannel] = []
     @Published var recordings: [RecordingEpisode] = []
     @Published var isLoading = false
@@ -76,6 +78,9 @@ final class AppModel: ObservableObject {
             // reload for the new host (waits on this refresh's channels).
             guideAirings = [:]
             guideStart = nil
+            // Likewise the footer's storage reading, which belongs to the old
+            // device and must not linger if the new host fails to load.
+            hardDrives = []
             loadGuide(force: true)
         }
         isLoading = true
@@ -92,6 +97,7 @@ final class AppModel: ObservableObject {
             recordings = r
             localPositions = [:]
             Task { await loadUpcoming() }
+            loadStorage()
         } catch is CancellationError {
             return
         } catch {
@@ -253,6 +259,11 @@ final class AppModel: ObservableObject {
         do {
             try await client.deleteRecording(path: recording.path)
             recordings.removeAll { $0.id == recording.id }
+            // Deleting is the only way space is freed from in here, and there's
+            // no periodic refresh — without this the gauge would sit unchanged
+            // through a whole cleanup session. The device reclaims space a
+            // little after the DELETE returns, so the figure can lag by a beat.
+            loadStorage()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -362,5 +373,65 @@ final class AppModel: ObservableObject {
                 ($0.episodes.first?.airingDetails?.datetime ?? "") >
                 ($1.episodes.first?.airingDetails?.datetime ?? "")
             }
+    }
+
+    // MARK: - Storage
+
+    /// Totals across every connected drive, or nil until the device has
+    /// reported usable storage.
+    var storageSummary: StorageSummary? {
+        let drives = hardDrives.filter { $0.connected != false }
+        let size = drives.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+        guard size > 0 else { return nil }
+        let free = drives.reduce(Int64(0)) { $0 + ($1.free ?? 0) }
+        return StorageSummary(
+            free: free,
+            size: size,
+            tightestFree: drives.compactMap(\.free).min() ?? free
+        )
+    }
+
+    /// Runs off the refresh's critical path (like `loadUpcoming`) so a slow
+    /// `/server/harddrives` can't hold `isLoading` — and the whole window's
+    /// Refresh button — for the full 30s request timeout.
+    ///
+    /// Writes only on success: a transient failure leaves the last good reading
+    /// on screen rather than blanking the gauge. The host is re-checked after
+    /// the await so a slow reply for a previous device can't land on a new one.
+    func loadStorage() {
+        storageTask?.cancel()
+        let client = client
+        let host = self.host
+        storageTask = Task {
+            guard let drives = try? await client.hardDrives() else { return }
+            if Task.isCancelled || host != self.host { return }
+            hardDrives = drives
+        }
+    }
+}
+
+enum StorageLevel {
+    case ok, low, critical
+}
+
+/// Aggregate storage across every connected drive.
+struct StorageSummary {
+    let free: Int64
+    let size: Int64
+    /// Headroom on the *tightest* drive, which is what the warning tracks: a
+    /// nearly-full internal flash beside a roomy USB disk still stops
+    /// recordings, and summing the two would hide that entirely.
+    let tightestFree: Int64
+
+    var used: Int64 { max(0, size - free) }
+    var usedFraction: Double { size > 0 ? Double(used) / Double(size) : 0 }
+
+    // The device stops recording and eventually wedges its streaming server as
+    // a drive approaches full, so these key off absolute headroom rather than a
+    // percentage — a 4 GB sliver of a 2 TB disk is just as fatal as of a 128 GB one.
+    var level: StorageLevel {
+        if tightestFree < 5_000_000_000 { return .critical }
+        if tightestFree < 15_000_000_000 { return .low }
+        return .ok
     }
 }
