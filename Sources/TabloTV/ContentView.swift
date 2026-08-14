@@ -67,23 +67,73 @@ struct ContentView: View {
     }
 
     private var serverFooter: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let info = model.serverInfo {
-                Text(info.model?.name ?? info.name)
-                    .font(.caption.bold())
-                Text("\(host) · fw \(info.version)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            } else if model.isLoading {
-                ProgressView().controlSize(.small)
-            } else {
-                Text("Not connected")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let info = model.serverInfo {
+                    Text(info.model?.name ?? info.name)
+                        .font(.caption.bold())
+                    Text("\(host) · fw \(info.version)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else if model.isLoading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text("Not connected")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let storage = model.storageSummary {
+                storageGauge(storage)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
+    }
+
+    private func storageGauge(_ storage: StorageSummary) -> some View {
+        let tint = storageTint(storage.level)
+        return VStack(alignment: .leading, spacing: 3) {
+            ProgressView(value: storage.usedFraction)
+                .tint(tint)
+            HStack(spacing: 3) {
+                // Never signal severity by hue alone — red and orange are the
+                // worst pair to tell apart with the common color deficiencies.
+                if storage.level != .ok {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                Text("\(Self.bytes(storage.free)) free of \(Self.bytes(storage.size))")
+            }
+            .font(.caption2)
+            .foregroundStyle(tint ?? Color.secondary)
+        }
+        .help(storageHelp(storage))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Storage")
+    }
+
+    /// nil keeps the default accent.
+    private func storageTint(_ level: StorageLevel) -> Color? {
+        switch level {
+        case .ok: return nil
+        case .low: return .orange
+        case .critical: return .red
+        }
+    }
+
+    private func storageHelp(_ storage: StorageSummary) -> String {
+        var text = "\(Self.bytes(storage.used)) used of \(Self.bytes(storage.size))."
+        if storage.level != .ok {
+            text += " Low space — the Tablo stops recording and can stop streaming entirely once a drive fills."
+        }
+        // Verified on the device: free + usage == size exactly, so this figure
+        // is raw disk headroom. Per Tablo's docs auto-delete separately reserves
+        // room for upcoming recordings, which this number does not account for.
+        return text + " This is raw free space and doesn't account for room the Tablo reserves for upcoming recordings."
+    }
+
+    private static func bytes(_ count: Int64) -> String {
+        count.formatted(.byteCount(style: .file))
     }
 }
 
