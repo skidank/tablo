@@ -275,6 +275,9 @@ internal static class SelfTest
         // takes ASCII only — ImageUri must still return null, not throw.
         Check("non-ASCII digits yield no URL",
             new TabloClient("１９２.168.50.27").ImageUri(1) is null);
+        // CheckHostName accepts this but UriBuilder throws while IDN-encoding it.
+        Check("unpaired surrogate in the host yields no URL",
+            new TabloClient("192.168.50.27\ud857").ImageUri(1) is null);
     }
 
     // MARK: - helpers

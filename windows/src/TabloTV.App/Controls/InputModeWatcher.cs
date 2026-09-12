@@ -20,8 +20,22 @@ public static class InputModeWatcher
 {
     private static bool _started;
 
-    /// <summary>True when the most recent input came from touch or a stylus.</summary>
+    /// <summary>
+    /// True when the most recent input came from touch or a stylus. Drives the
+    /// metric set, so it only flips on release — see <see cref="SetDeferred"/>.
+    /// </summary>
     public static bool IsTouch { get; private set; }
+
+    /// <summary>
+    /// Like <see cref="IsTouch"/> but includes a flip that is still pending.
+    ///
+    /// <para>For anything reacting to the current gesture rather than to layout:
+    /// the on-screen keyboard is raised from GotFocus, which arrives from the
+    /// promoted mouse-down — before the release commits the flip — so reading
+    /// IsTouch there would miss the very tap that switched into touch mode, and
+    /// GotFocus won't fire again while the field keeps focus.</para>
+    /// </summary>
+    public static bool IsTouchNow => IsTouch || (_pending && _pendingValue);
 
     public static event Action? Changed;
 

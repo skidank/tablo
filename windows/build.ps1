@@ -42,7 +42,12 @@ foreach ($name in @('py', 'python3', 'python')) {
     $cmd = Get-Command $name -ErrorAction SilentlyContinue
     if (-not $cmd -or $cmd.Source -like '*\WindowsApps\*') { continue }
     $probe = if ($cmd.Name -eq 'py.exe') { @('-3', '--version') } else { @('--version') }
-    & $cmd.Source @probe *> $null
+    # Redirect only the success stream. `*> $null` also captures stderr, and
+    # Windows PowerShell 5.1 turns a native command's redirected stderr into a
+    # terminating NativeCommandError under $ErrorActionPreference='Stop' — which
+    # would kill the build on exactly the stale-py.exe case this probe exists to
+    # survive, and on any healthy Python that prints a notice to stderr.
+    & $cmd.Source @probe > $null
     if ($LASTEXITCODE -eq 0) { $python = $cmd; break }
 }
 

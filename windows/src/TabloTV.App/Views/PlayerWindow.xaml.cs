@@ -634,6 +634,20 @@ public partial class PlayerWindow : Window
         UpdateLiveBadge(live);
         UpdateTrackButton(player);
 
+        // Recover a latched scrub. A press on the slider *track* takes no mouse
+        // capture — Slider's move-to-point class handler marks the preview
+        // handled, so MouseLeftButtonDown is never promoted and the track's
+        // RepeatButtons never capture either — so a release outside the slider
+        // never routes through PreviewMouseLeftButtonUp and _scrubbing would stay
+        // true for the rest of the session: frozen thumb, controls bar pinned
+        // over the video. A real Thumb drag still holds the button down, and a
+        // touch drag is covered by the capture, so this can't end one early.
+        if (_scrubbing && !Scrubber.AreAnyTouchesCaptured
+            && Mouse.LeftButton == MouseButtonState.Released)
+        {
+            EndScrub();
+        }
+
         // Auto-hide after a few seconds of inactivity — but never while paused,
         // never out from under the pointer, and never mid-scrub (a drag delivers
         // no move events over the bar, so a slow drag must not time out).

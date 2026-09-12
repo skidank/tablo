@@ -96,8 +96,18 @@ public sealed partial class TabloClient
             throw InvalidHost();
         }
 
-        var builder = new UriBuilder("http", h, ApiPort);
-        return builder.Uri;
+        try
+        {
+            return new UriBuilder("http", h, ApiPort).Uri;
+        }
+        catch (UriFormatException)
+        {
+            // CheckHostName accepts some strings UriBuilder then rejects while
+            // IDN-encoding them — an unpaired UTF-16 surrogate, for instance.
+            // Must still be the readable error, not an escaping exception:
+            // ImageUri's contract is "returns null, never throws".
+            throw InvalidHost();
+        }
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^\d{1,3}(\.\d{1,3}){3}$")]

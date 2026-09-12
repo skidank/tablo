@@ -95,8 +95,16 @@ public sealed class LivePlaylistProxy : IDisposable
 
             // Start accepting and reading ahead only now that we're bound and
             // returning a URL, so a throw above can never leak a task.
-            _ = Task.Run(() => AcceptLoopAsync(listener, _cts.Token), CancellationToken.None);
-            _ = Task.Run(() => reader.RunAsync(_cts.Token), CancellationToken.None);
+            //
+            // The token is read here, not inside the lambdas: those run on the
+            // pool after StartAsync returns, and a caller that stops the proxy
+            // immediately (the channel-surf guard does exactly that) can dispose
+            // the source first — CancellationTokenSource.Token throws once
+            // disposed. A token struct captured before disposal stays readable
+            // and simply reports "already cancelled".
+            CancellationToken token = _cts.Token;
+            _ = Task.Run(() => AcceptLoopAsync(listener, token), CancellationToken.None);
+            _ = Task.Run(() => reader.RunAsync(token), CancellationToken.None);
 
             return new Uri($"http://127.0.0.1:{port}/live.m3u8");
         }

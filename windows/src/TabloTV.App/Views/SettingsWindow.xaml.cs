@@ -33,7 +33,9 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void OnHostGotFocus(object sender, RoutedEventArgs e)
     {
-        if (!Controls.InputModeWatcher.IsTouch)
+        // IsTouchNow, not IsTouch: this runs from the promoted mouse-down, before
+        // the release commits a pending mode flip.
+        if (!Controls.InputModeWatcher.IsTouchNow)
         {
             return;
         }

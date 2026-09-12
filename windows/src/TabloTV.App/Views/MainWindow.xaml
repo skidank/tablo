@@ -8,10 +8,17 @@
         Background="{DynamicResource AppWindowBackgroundBrush}"
         Foreground="{DynamicResource AppTextPrimaryBrush}"
         WindowStartupLocation="CenterScreen"
-        Stylus.IsPressAndHoldEnabled="False"
-        ManipulationBoundaryFeedback="OnManipulationBoundaryFeedback">
+        Stylus.IsPressAndHoldEnabled="False">
 
-  <Grid>
+  <!--
+    The boundary-feedback handler sits here, not on the Window: UIElement
+    registers a *class* handler for this event, and class listeners run before
+    instance handlers at the same node — so at the Window the physical HWND
+    shift has already happened by the time we set Handled. On an inner element
+    the class handler hasn't run yet. All three panning ScrollViewers live under
+    this Grid, so anything added later is still covered.
+  -->
+  <Grid ManipulationBoundaryFeedback="OnManipulationBoundaryFeedback">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="190" />
       <ColumnDefinition Width="*" />

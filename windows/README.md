@@ -67,13 +67,13 @@ decoding and HLS proxy can be run and verified on the development machine:
 
 ```sh
 cd tools/TabloTV.Probe
-dotnet run -- selftest                     # no device needed (35 checks)
+dotnet run -- selftest                     # no device needed
 dotnet run -- 192.168.50.27 api            # endpoints, decoding, guide merge
 dotnet run -- 192.168.50.27 proxy          # tune live, drive the proxy
 dotnet run -- 192.168.50.27 download-plan  # byte-range span merging
 ```
 
-`selftest` runs 39 checks with no device: a fake Tablo over loopback driving the
+`selftest` needs no device: a fake Tablo over loopback driving the
 real `LivePlaylistProxy`, covering the cases a short live tune can't reach:
 a `segw.ts` rotation where the new file's offsets restart at 0 (a proxy assuming
 one flat offset space serves the wrong file's bytes here), deep rewind into a
@@ -168,9 +168,16 @@ Worth knowing before "simplifying" any of this — several of these are load-bea
   widened part of the earlier one, so the gain there is nil. Fixing that
   properly needs a per-row layout pass that caps each cell against its
   neighbour's start, which isn't worth it for the cosmetic difference.
-- A horizontal flick on the guide pages the window. It reads
-  `ManipulationCompleted` with `handledEventsToo`, because the `ScrollViewer`
-  marks those handled for its own vertical panning.
+- A horizontal flick on the guide pages the window. Two things it depends on,
+  neither obvious: the `ScrollViewer` must be `PanningMode="Both"` — with
+  `VerticalOnly` WPF forces `ManipulationModes.TranslateY` and the X translation
+  is structurally zero, which made the whole gesture dead code — and the handler
+  reads `ManipulationDelta` (registered `handledEventsToo`, since the
+  `ScrollViewer` marks those handled for its own panning) with a one-page-per-
+  gesture latch reset on `ManipulationStarted`. Not `ManipulationCompleted`: a
+  flick carries inertia, so that arrives about a second late with a total
+  inflated by the inertia travel. Nothing scrolls sideways because
+  `HorizontalScrollBarVisibility="Disabled"` keeps `ScrollableWidth` at 0.
 - The Settings host field launches `TabTip.exe` on touch focus. Windows only
   auto-raises the on-screen keyboard for desktop apps in tablet mode, and there
   is no supported API for a WPF app to request it.

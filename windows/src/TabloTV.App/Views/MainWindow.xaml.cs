@@ -103,10 +103,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Handled at the window so every scrolling surface is covered, including any
-    /// added later. These lists are embedded in the shell, not standalone
-    /// scrolling surfaces, so WPF's over-pan feedback just wobbles the whole
-    /// window.
+    /// Handled on the root Grid — see the XAML comment for why not the Window.
+    /// These lists are embedded in the shell, not standalone scrolling surfaces,
+    /// so WPF's over-pan feedback just wobbles the whole window.
     /// </summary>
     private void OnManipulationBoundaryFeedback(object sender, ManipulationBoundaryFeedbackEventArgs e) =>
         e.Handled = true;
