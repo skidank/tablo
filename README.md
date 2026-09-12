@@ -3,6 +3,10 @@
 A native macOS app for watching live and recorded TV from a legacy Tablo DVR,
 entirely over the local network — no tablotv.com account or cloud services involved.
 
+There is also a feature-identical **Windows** version in [`windows/`](windows/),
+built with C#/.NET 9, WPF and LibVLC, and shipped as a single self-contained
+installer. See [windows/README.md](windows/README.md).
+
 ## How it works
 
 Legacy Tablo devices (this one is a Tablo DUAL 128GB, firmware 2.2.x) expose a

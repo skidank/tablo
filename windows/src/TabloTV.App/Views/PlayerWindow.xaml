@@ -1,0 +1,186 @@
+<Window x:Class="TabloTV.App.Views.PlayerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="Player"
+        Width="1280" Height="720"
+        MinWidth="640" MinHeight="360"
+        Background="Black"
+        WindowStartupLocation="CenterScreen"
+        Stylus.IsPressAndHoldEnabled="False">
+
+  <Grid Background="Black">
+    <vlc:VideoView x:Name="Video">
+      <!--
+        VideoView renders LibVLC into a child HWND and hosts this content in a
+        transparent overlay above it, which is how the controls bar can sit over
+        the picture at all (a plain WPF child would be hidden by the airspace).
+      -->
+      <!--
+        The window-root Stylus.IsPressAndHoldEnabled does NOT reach here: VideoView
+        reparents this Grid into LibVLCSharp's internal ForegroundWindow, which
+        roots its own element tree, so property inheritance stops at the boundary.
+        Without this the Retry button (plain Fluent style, and the only in-window
+        recovery from a failed stream) resolves a slow press as a right-tap and
+        never clicks.
+      -->
+      <Grid x:Name="Overlay" Background="Transparent" Stylus.IsPressAndHoldEnabled="False">
+
+        <!--
+          Opaque cover held over the picture until the first frame actually
+          arrives. VLC's video output sizes itself only once it knows the stream
+          dimensions, so without this the user watches the picture render at the
+          wrong size and snap into place while tuning.
+        -->
+        <Border x:Name="StartupCover" Background="Black" Visibility="Collapsed" />
+
+        <!-- Status states -->
+        <StackPanel x:Name="StartingPanel" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="Collapsed">
+          <ProgressBar IsIndeterminate="True" Width="160" Height="3" />
+          <TextBlock Text="Starting stream…" Foreground="#DDFFFFFF" HorizontalAlignment="Center"
+                     Margin="0,12,0,0" FontSize="13" />
+        </StackPanel>
+
+        <StackPanel x:Name="ErrorPanel" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    MaxWidth="460" Visibility="Collapsed">
+          <TextBlock Style="{StaticResource IconText}" FontSize="30" Foreground="#DDFFFFFF"
+                     Text="{StaticResource GlyphWarning}" />
+          <TextBlock Text="Playback failed" Foreground="White" FontSize="16" FontWeight="SemiBold"
+                     HorizontalAlignment="Center" Margin="0,12,0,6" />
+          <TextBlock x:Name="ErrorText" Foreground="#BBFFFFFF" TextWrapping="Wrap"
+                     TextAlignment="Center" FontSize="12" />
+          <Button Content="Retry" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="18,5"
+                  Click="OnRetry" />
+        </StackPanel>
+
+        <StackPanel x:Name="IdlePanel" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Style="{StaticResource IconText}" FontSize="34" Foreground="#88FFFFFF"
+                     Text="{StaticResource GlyphVideo}" />
+          <TextBlock Text="Nothing playing" Foreground="#AAFFFFFF" FontSize="14"
+                     HorizontalAlignment="Center" Margin="0,12,0,0" />
+        </StackPanel>
+
+        <!-- Transport controls -->
+        <Border x:Name="ControlsBar"
+                VerticalAlignment="Bottom"
+                Margin="16,0,16,14"
+                Padding="12,8"
+                CornerRadius="12"
+                Background="#CC1A1A1A"
+                MouseEnter="OnBarMouseEnter"
+                MouseLeave="OnBarMouseLeave"
+                PreviewTouchDown="OnBarTouchDown">
+          <!--
+            No drop shadow here on purpose: this Border lives in LibVLCSharp's
+            transparent overlay window, and a bitmap Effect forces that layered
+            window down a software rendering path that is prone to leaving
+            artifacts. The bar's own translucent background gives it enough
+            separation from the picture.
+          -->
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0" x:Name="PlayPauseButton" Style="{StaticResource PlayerButton}"
+                    Click="OnPlayPause" ToolTip="Play/Pause (Space)">
+              <!-- MinWidth, not Width: a fixed 16 beat the dynamic FontSize and
+                   hard-clipped the pause glyph's right bar at the touch size.
+                   Every Segoe Fluent Icons glyph has a 1-em advance, so play and
+                   pause stay equal width anyway. -->
+              <TextBlock x:Name="PlayPauseIcon" Style="{StaticResource PlayerIconText}"
+                         Text="{StaticResource GlyphPlay}" MinWidth="16"
+                         TextAlignment="Center" />
+            </Button>
+
+            <Button Grid.Column="1" Style="{StaticResource PlayerButton}" Click="OnBack30"
+                    ToolTip="Back 30 seconds (Left arrow)">
+              <StackPanel Orientation="Horizontal">
+                <Path Style="{StaticResource PlayerIconPath}" Data="{StaticResource IconSkipBack}"
+                      Width="13" Height="13" />
+                <TextBlock Text="30" Foreground="White" FontSize="10" VerticalAlignment="Center"
+                           Margin="3,0,0,0" />
+              </StackPanel>
+            </Button>
+
+            <Button Grid.Column="2" Style="{StaticResource PlayerButton}" Click="OnForward30"
+                    ToolTip="Forward 30 seconds (Right arrow)">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="30" Foreground="White" FontSize="10" VerticalAlignment="Center"
+                           Margin="0,0,3,0" />
+                <Path Style="{StaticResource PlayerIconPath}" Data="{StaticResource IconSkipForward}"
+                      Width="13" Height="13" />
+              </StackPanel>
+            </Button>
+
+            <Slider Grid.Column="3" x:Name="Scrubber"
+                    Style="{StaticResource TouchSlider}"
+                    Margin="12,0"
+                    MinWidth="140"
+                    Minimum="0" Maximum="1" />
+
+            <TextBlock Grid.Column="4" x:Name="TimeLabel"
+                       Foreground="#CCFFFFFF" FontSize="11.5"
+                       VerticalAlignment="Center" Margin="0,0,8,0"
+                       FontFamily="Consolas, Segoe UI" />
+
+            <!-- ShowOnDisabled: the badge is disabled at the live edge, and that
+                 is exactly when its "At the live edge" tooltip is worth reading. -->
+            <Button Grid.Column="5" x:Name="LiveBadge" Style="{StaticResource PlayerButton}"
+                    Click="OnGoLive" Padding="8,5"
+                    ToolTipService.ShowOnDisabled="True">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="LiveDot" Width="6" Height="6" VerticalAlignment="Center"
+                         Margin="0,0,5,0" Fill="#FF4D4D" />
+                <TextBlock x:Name="LiveText" Text="LIVE" Foreground="White"
+                           FontSize="11" FontWeight="SemiBold" />
+              </StackPanel>
+            </Button>
+
+            <Button Grid.Column="6" x:Name="TracksButton" Style="{StaticResource PlayerButton}"
+                    Click="OnTracks" ToolTip="Subtitles &amp; audio">
+              <Path Style="{StaticResource PlayerIconPath}" Data="{StaticResource IconCaptions}" />
+            </Button>
+
+            <StackPanel Grid.Column="7" Orientation="Horizontal" VerticalAlignment="Center"
+                        Margin="4,0,4,0">
+              <TextBlock x:Name="VolumeIcon" Style="{StaticResource PlayerIconText}" FontSize="13"
+                         Text="{StaticResource GlyphVolume}" Margin="0,0,5,0" />
+              <!-- MinWidth="0": Fluent sets MinWidth=104 in a style *trigger*,
+                   which outranks a derived style's setter, so without this the
+                   mouse-mode volume slider silently grows from 66 to 104. -->
+              <Slider x:Name="VolumeSlider"
+                      Style="{StaticResource TouchSlider}"
+                      Width="{DynamicResource VolumeSliderWidth}"
+                      MinWidth="0"
+                      Minimum="0" Maximum="1"
+                      ValueChanged="OnVolumeChanged" />
+            </StackPanel>
+
+            <Button Grid.Column="8" Style="{StaticResource PlayerButton}" Click="OnPictureInPicture"
+                    ToolTip="Mini player (always on top)">
+              <Path Style="{StaticResource PlayerIconPath}"
+                    Data="{StaticResource IconPictureInPicture}" />
+            </Button>
+
+            <Button Grid.Column="9" Style="{StaticResource PlayerButton}" Click="OnToggleFullScreen"
+                    ToolTip="Toggle full screen (F)">
+              <TextBlock x:Name="FullScreenIcon" Style="{StaticResource PlayerIconText}"
+                         Text="{StaticResource GlyphFullScreen}" />
+            </Button>
+          </Grid>
+        </Border>
+      </Grid>
+    </vlc:VideoView>
+  </Grid>
+</Window>

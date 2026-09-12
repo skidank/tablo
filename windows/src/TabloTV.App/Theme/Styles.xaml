@@ -1,0 +1,227 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Type scale, mapped from the macOS app's SwiftUI font roles. -->
+  <Style x:Key="HeadlineText" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <Style x:Key="BodyText" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+  </Style>
+
+  <Style x:Key="CaptionText" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <Style x:Key="Caption2Text" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- A font-glyph icon. -->
+  <Style x:Key="IconText" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+  </Style>
+
+  <!--
+    Flat icon button used in toolbars and rows: no chrome until hovered, so a
+    dense list doesn't turn into a wall of buttons.
+  -->
+  <Style x:Key="IconButton" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+    <!-- The app's smallest targets: row delete/download/cancel, toolbar, chevrons. -->
+    <Setter Property="Padding" Value="{DynamicResource IconButtonPadding}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="SnapsToDevicePixels" Value="True" />
+    <!--
+      WPF holds every touch-down for ~300ms deciding whether it is a right-tap,
+      which makes each tap feel broken. Nothing here has a context menu, so
+      there is nothing to lose by answering immediately.
+    -->
+    <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Root"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="4"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppSurfaceHoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.4" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Sidebar navigation list. -->
+  <Style x:Key="SidebarList" TargetType="ListBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,6,6,0" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+
+  <Style x:Key="SidebarItem" TargetType="ListBoxItem">
+    <Setter Property="Padding" Value="{DynamicResource SidebarItemPadding}" />
+    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextPrimaryBrush}" />
+    <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Root"
+                  Background="Transparent"
+                  CornerRadius="5"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppSurfaceBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppSurfaceHoverBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!--
+    Guide program cell. A Button (not a ToggleButton) because clicking only
+    opens the detail popover; recording is a decision made inside it.
+  -->
+  <Style x:Key="GuideCellButton" TargetType="Button">
+    <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Root"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="5"
+                  Padding="{TemplateBinding Padding}"
+                  ClipToBounds="True">
+            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource AppSurfaceHoverBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Channel label at the left of each guide row; tunes the channel directly. -->
+  <Style x:Key="ChannelLabelButton" TargetType="Button" BasedOn="{StaticResource GuideCellButton}">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="8,3" />
+  </Style>
+
+  <!--
+    Player transport buttons live over video, so they are always light-on-dark
+    regardless of the app theme.
+  -->
+  <Style x:Key="PlayerButton" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="White" />
+    <!-- Grows to a ~43px target under touch; see App.ApplyInputMetrics. -->
+    <Setter Property="Padding" Value="{DynamicResource PlayerButtonPadding}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="4"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="#33FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="PlayerIconText" TargetType="TextBlock" BasedOn="{StaticResource IconText}">
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FontSize" Value="{DynamicResource PlayerIconSize}" />
+  </Style>
+
+  <!--
+    BasedOn is load-bearing: Fluent styles Slider *implicitly only*, so a local
+    Style= suppresses the implicit lookup entirely and both player sliders fall
+    back to the legacy Aero2 template — a pointed 11x18 thumb, grey track, and no
+    filled elapsed range. That regressed mouse users too.
+
+    No Height setter either: Fluent's template is rows 14/Auto/14 with a 20px
+    thumb spanning all three, so it is naturally 32 tall and its full height is
+    the track hit area. Constraining it to a smaller box pushes the thumb outside
+    the control. IsMoveToPointEnabled is what actually makes touch work — a tap
+    anywhere on the track seeks.
+  -->
+  <Style x:Key="TouchSlider" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
+  </Style>
+
+  <!-- Stroked geometry icon for the player bar (skip, PiP, captions). -->
+  <Style x:Key="PlayerIconPath" TargetType="Path">
+    <Setter Property="Stroke" Value="White" />
+    <Setter Property="StrokeThickness" Value="1.6" />
+    <Setter Property="StrokeLineJoin" Value="Round" />
+    <Setter Property="StrokeStartLineCap" Value="Round" />
+    <Setter Property="StrokeEndLineCap" Value="Round" />
+    <Setter Property="Fill" Value="Transparent" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Width" Value="{DynamicResource PlayerPathIconSize}" />
+    <Setter Property="Height" Value="{DynamicResource PlayerPathIconSize}" />
+  </Style>
+
+  <!-- Section header inside the Recordings / Scheduled lists. -->
+  <Style x:Key="SectionHeaderText" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AppTextSecondaryBrush}" />
+    <Setter Property="Margin" Value="2,14,0,4" />
+  </Style>
+
+</ResourceDictionary>

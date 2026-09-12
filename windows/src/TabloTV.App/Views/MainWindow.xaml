@@ -1,0 +1,171 @@
+<Window x:Class="TabloTV.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:TabloTV.App.Views"
+        Title="TabloTV"
+        Width="1100" Height="740"
+        MinWidth="820" MinHeight="520"
+        Background="{DynamicResource AppWindowBackgroundBrush}"
+        Foreground="{DynamicResource AppTextPrimaryBrush}"
+        WindowStartupLocation="CenterScreen"
+        Stylus.IsPressAndHoldEnabled="False">
+
+  <!--
+    The boundary-feedback handler sits here, not on the Window: UIElement
+    registers a *class* handler for this event, and class listeners run before
+    instance handlers at the same node — so at the Window the physical HWND
+    shift has already happened by the time we set Handled. On an inner element
+    the class handler hasn't run yet. All three panning ScrollViewers live under
+    this Grid, so anything added later is still covered.
+  -->
+  <Grid ManipulationBoundaryFeedback="OnManipulationBoundaryFeedback">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="190" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <!-- Sidebar -->
+    <Grid Grid.Column="0" Background="{DynamicResource AppSidebarBackgroundBrush}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+
+      <ListBox x:Name="NavList"
+               Grid.Row="0"
+               Style="{StaticResource SidebarList}"
+               ItemContainerStyle="{StaticResource SidebarItem}"
+               SelectionChanged="OnNavSelectionChanged">
+        <ListBoxItem Tag="Guide">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource IconText}" Text="{StaticResource GlyphCalendar}"
+                       Margin="0,0,10,0" />
+            <TextBlock Text="Guide" VerticalAlignment="Center" />
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem Tag="Scheduled">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource IconText}" Text="{StaticResource GlyphHistory}"
+                       Margin="0,0,10,0" />
+            <TextBlock Text="Scheduled" VerticalAlignment="Center" />
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem Tag="Recordings">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource IconText}" Text="{StaticResource GlyphVideo}"
+                       Margin="0,0,10,0" />
+            <TextBlock Text="Recordings" VerticalAlignment="Center" />
+          </StackPanel>
+        </ListBoxItem>
+      </ListBox>
+
+      <!-- Server footer: identity and storage headroom. -->
+      <StackPanel Grid.Row="1" Margin="12,8,12,12">
+        <StackPanel Visibility="{Binding ServerInfo, Converter={StaticResource NullToVisibility}}">
+          <TextBlock Style="{StaticResource CaptionText}"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource AppTextPrimaryBrush}"
+                     Text="{Binding ServerInfo.DisplayName}" />
+          <TextBlock Style="{StaticResource Caption2Text}" x:Name="ServerDetail" />
+        </StackPanel>
+
+        <TextBlock Style="{StaticResource CaptionText}" Text="Not connected"
+                   Visibility="{Binding IsDisconnected, Converter={StaticResource BoolToVisibility}}" />
+
+        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4"
+                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- Storage gauge -->
+        <StackPanel Margin="0,10,0,0"
+                    Visibility="{Binding HasStorage, Converter={StaticResource BoolToVisibility}}"
+                    ToolTipService.InitialShowDelay="300">
+          <StackPanel.ToolTip>
+            <TextBlock x:Name="StorageTooltip" MaxWidth="320" TextWrapping="Wrap" />
+          </StackPanel.ToolTip>
+          <ProgressBar Height="4"
+                       Minimum="0" Maximum="1"
+                       Value="{Binding Storage.UsedFraction, Mode=OneWay}"
+                       Foreground="{Binding Storage.Level, Converter={StaticResource StorageLevelToBrush}}" />
+          <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+            <!--
+              Never signal severity by hue alone — red and orange are the worst
+              pair to tell apart with the common colour deficiencies.
+            -->
+            <TextBlock x:Name="StorageWarningIcon"
+                       Style="{StaticResource IconText}"
+                       FontSize="11"
+                       Margin="0,0,4,0"
+                       Text="{StaticResource GlyphWarning}"
+                       Foreground="{Binding Storage.Level, Converter={StaticResource StorageLevelToBrush}}" />
+            <TextBlock x:Name="StorageText"
+                       Style="{StaticResource Caption2Text}"
+                       Foreground="{Binding Storage.Level, Converter={StaticResource StorageLevelToBrush}}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+
+    <!-- Content -->
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+
+      <!-- Header / toolbar -->
+      <Grid Grid.Row="0" Margin="16,12,12,10">
+        <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold"
+                   Foreground="{DynamicResource AppTextPrimaryBrush}"
+                   VerticalAlignment="Center" Text="Guide" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Style="{StaticResource IconButton}"
+                  Command="{Binding RefreshCommand}"
+                  ToolTip="Refresh channels, recordings, and guide data">
+            <TextBlock Style="{StaticResource IconText}" Text="{StaticResource GlyphRefresh}" />
+          </Button>
+          <Button Style="{StaticResource IconButton}" Click="OnSettingsClick" ToolTip="Settings"
+                  Margin="4,0,0,0">
+            <TextBlock Style="{StaticResource IconText}" Text="{StaticResource GlyphSettings}" />
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <!--
+        Errors appear as a dismissible banner rather than a modal dialog: guide
+        and storage loads run in the background, and a modal would interrupt
+        playback setup for a failure the user can act on at their leisure.
+      -->
+      <Border Grid.Row="1" Margin="16,0,12,10" Padding="12,8" CornerRadius="5"
+              Background="{DynamicResource AppSurfaceBrush}"
+              BorderThickness="1"
+              BorderBrush="{DynamicResource AppCriticalBrush}"
+              Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibility}}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Style="{StaticResource IconText}"
+                     Text="{StaticResource GlyphWarning}"
+                     Foreground="{DynamicResource AppCriticalBrush}"
+                     Margin="0,0,10,0" VerticalAlignment="Top" />
+          <TextBlock Grid.Column="1" Style="{StaticResource BodyText}"
+                     Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+          <Button Grid.Column="2" Style="{StaticResource IconButton}" Click="OnDismissError"
+                  ToolTip="Dismiss">
+            <TextBlock Style="{StaticResource IconText}" FontSize="11"
+                       Text="{StaticResource GlyphCancel}" />
+          </Button>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Row="2">
+        <views:GuideView x:Name="GuidePage" />
+        <views:UpcomingView x:Name="ScheduledPage" Visibility="Collapsed" />
+        <views:RecordingsView x:Name="RecordingsPage" Visibility="Collapsed" />
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

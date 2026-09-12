@@ -1,0 +1,121 @@
+<UserControl x:Class="TabloTV.App.Views.UpcomingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid>
+    <!-- PanningMode: without it a finger drag never scrolls this list. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,0,12,12"
+                  PanningMode="VerticalOnly" PanningDeceleration="0.001" PanningRatio="1">
+      <ItemsControl ItemsSource="{Binding UpcomingDays}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionHeaderText}" Text="{Binding Day}" />
+              <ItemsControl ItemsSource="{Binding Airings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                            CornerRadius="6" Padding="12,8" Margin="0,0,0,4">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="74" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center"
+                                    HorizontalAlignment="Right" Margin="0,0,12,0">
+                          <TextBlock Style="{StaticResource BodyText}" HorizontalAlignment="Right"
+                                     Text="{Binding Time}" />
+                          <TextBlock Style="{StaticResource Caption2Text}" HorizontalAlignment="Right"
+                                     Text="{Binding Duration}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBlock Style="{StaticResource HeadlineText}" Text="{Binding ShowTitle}" />
+                          <TextBlock Style="{StaticResource CaptionText}"
+                                     Text="{Binding EpisodeTitle}"
+                                     Visibility="{Binding HasEpisodeTitle,
+                                                  Converter={StaticResource BoolToVisibility}}" />
+                          <TextBlock Style="{StaticResource CaptionText}"
+                                     Text="{Binding Channel}"
+                                     Visibility="{Binding HasChannel,
+                                                  Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                    Margin="8,0"
+                                    ToolTip="Both tuners are busy at this time; this airing won't record."
+                                    Visibility="{Binding IsConflicted,
+                                                 Converter={StaticResource BoolToVisibility}}">
+                          <TextBlock Style="{StaticResource IconText}" FontSize="12"
+                                     Foreground="{DynamicResource AppWarningBrush}"
+                                     Text="{StaticResource GlyphWarning}" Margin="0,0,5,0" />
+                          <TextBlock Style="{StaticResource CaptionText}"
+                                     Foreground="{DynamicResource AppWarningBrush}"
+                                     Text="Conflict" />
+                        </StackPanel>
+
+                        <Button Grid.Column="3" Content="Cancel"
+                                Padding="{DynamicResource RowButtonPadding}"
+                                VerticalAlignment="Center"
+                                Click="OnCancel" Tag="{Binding Airing}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- Loading -->
+    <ProgressBar IsIndeterminate="True" Width="160" Height="3"
+                 HorizontalAlignment="Center" VerticalAlignment="Center">
+      <ProgressBar.Style>
+        <Style TargetType="ProgressBar">
+          <Setter Property="Visibility" Value="Collapsed" />
+          <Style.Triggers>
+            <MultiDataTrigger>
+              <MultiDataTrigger.Conditions>
+                <Condition Binding="{Binding IsUpcomingLoading}" Value="True" />
+                <Condition Binding="{Binding UpcomingDays.Count}" Value="0" />
+              </MultiDataTrigger.Conditions>
+              <Setter Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+          </Style.Triggers>
+        </Style>
+      </ProgressBar.Style>
+    </ProgressBar>
+
+    <!--
+      Load failures show inline here rather than as an app-wide alert: this load
+      runs in the background, often while downloads keep the device busy.
+    -->
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+                Visibility="{Binding ShowUpcomingError, Converter={StaticResource BoolToVisibility}}">
+      <TextBlock Style="{StaticResource IconText}" FontSize="28" Opacity="0.6"
+                 Text="{StaticResource GlyphWarning}" />
+      <TextBlock Style="{StaticResource HeadlineText}" HorizontalAlignment="Center" Margin="0,10,0,4"
+                 Text="Couldn't load schedule" />
+      <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap"
+                 TextAlignment="Center" Text="{Binding UpcomingError}" />
+      <Button Content="Retry" HorizontalAlignment="Center" Margin="0,12,0,0" Padding="14,5"
+              Command="{Binding RetryUpcomingCommand}" />
+    </StackPanel>
+
+    <!-- Empty -->
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                Visibility="{Binding ShowUpcomingEmptyState, Converter={StaticResource BoolToVisibility}}">
+      <TextBlock Style="{StaticResource IconText}" FontSize="28" Opacity="0.5"
+                 Text="{StaticResource GlyphHistory}" />
+      <TextBlock Style="{StaticResource HeadlineText}" HorizontalAlignment="Center" Margin="0,10,0,4"
+                 Text="Nothing scheduled" />
+      <TextBlock Style="{StaticResource CaptionText}" HorizontalAlignment="Center"
+                 Text="Schedule recordings from the Guide." />
+    </StackPanel>
+  </Grid>
+</UserControl>

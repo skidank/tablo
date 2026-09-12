@@ -1,0 +1,208 @@
+<UserControl x:Class="TabloTV.App.Views.RecordingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="clr-namespace:TabloTV.App.Controls">
+
+  <Grid>
+    <!-- PanningMode: without it a finger drag never scrolls this list. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,0,12,12"
+                  PanningMode="VerticalOnly" PanningDeceleration="0.001" PanningRatio="1">
+      <ItemsControl ItemsSource="{Binding RecordingGroups}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel>
+              <TextBlock Style="{StaticResource SectionHeaderText}" Text="{Binding Show}" />
+              <ItemsControl ItemsSource="{Binding Episodes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                            CornerRadius="6" Padding="10" Margin="0,0,0,4">
+                      <Border.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="Download"
+                                    Command="{Binding DownloadCommand}"
+                                    Visibility="{Binding CanStartDownload,
+                                                 Converter={StaticResource BoolToVisibility}}" />
+                          <MenuItem Header="Cancel Download"
+                                    Command="{Binding CancelDownloadCommand}"
+                                    Visibility="{Binding CanCancelDownload,
+                                                 Converter={StaticResource BoolToVisibility}}" />
+                          <MenuItem Header="Retry Download"
+                                    Command="{Binding RetryDownloadCommand}"
+                                    Visibility="{Binding IsFailedDownload,
+                                                 Converter={StaticResource BoolToVisibility}}" />
+                          <Separator />
+                          <MenuItem Header="Delete Recording…" Click="OnDelete" Tag="{Binding}" />
+                        </ContextMenu>
+                      </Border.ContextMenu>
+
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Thumbnail -->
+                        <Grid Grid.Column="0" Width="120" Height="68" Margin="0,0,12,0">
+                          <Border CornerRadius="5" Background="{DynamicResource AppSurfaceHoverBrush}">
+                            <TextBlock Style="{StaticResource IconText}" FontSize="20" Opacity="0.6"
+                                       Text="{StaticResource GlyphVideo}" />
+                          </Border>
+                          <Border CornerRadius="5" ClipToBounds="True">
+                            <Image Stretch="UniformToFill"
+                                   ctl:ImageBehavior.SourceUri="{Binding ThumbnailUri}" />
+                          </Border>
+                        </Grid>
+
+                        <!-- Detail -->
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <TextBlock Style="{StaticResource HeadlineText}" Text="{Binding Headline}" />
+                          <TextBlock Style="{StaticResource CaptionText}"
+                                     Margin="0,2,0,0"
+                                     MaxHeight="34"
+                                     TextWrapping="Wrap"
+                                     Text="{Binding Summary}"
+                                     Visibility="{Binding HasSummary,
+                                                  Converter={StaticResource BoolToVisibility}}" />
+                          <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,10,0"
+                                        ToolTip="Recording now — download becomes available when it finishes."
+                                        Visibility="{Binding IsRecordingNow,
+                                                     Converter={StaticResource BoolToVisibility}}">
+                              <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,5,0"
+                                       Fill="{DynamicResource AppRecordBrush}" />
+                              <TextBlock Style="{StaticResource CaptionText}"
+                                         Foreground="{DynamicResource AppRecordBrush}"
+                                         Text="Recording" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource CaptionText}" Text="{Binding MetaLine}" />
+                            <TextBlock Style="{StaticResource IconText}" FontSize="12" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource AppSuccessBrush}"
+                                       ToolTip="Watched"
+                                       Text="{StaticResource GlyphCheckMark}"
+                                       Visibility="{Binding IsWatched,
+                                                    Converter={StaticResource BoolToVisibility}}" />
+                          </StackPanel>
+                        </StackPanel>
+
+                        <!-- Download control -->
+                        <Grid Grid.Column="2" VerticalAlignment="Center" Margin="10,0">
+                          <Button Style="{StaticResource IconButton}"
+                                  Command="{Binding DownloadCommand}"
+                                  ToolTip="Download"
+                                  Visibility="{Binding CanStartDownload,
+                                               Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource IconText}"
+                                       Text="{StaticResource GlyphDownload}" />
+                          </Button>
+
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                      Visibility="{Binding IsQueued,
+                                                   Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource CaptionText}" Text="Queued"
+                                       VerticalAlignment="Center" />
+                            <Button Style="{StaticResource IconButton}"
+                                    Command="{Binding CancelDownloadCommand}" ToolTip="Cancel download">
+                              <TextBlock Style="{StaticResource IconText}" FontSize="11"
+                                         Text="{StaticResource GlyphCancel}" />
+                            </Button>
+                          </StackPanel>
+
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                      Visibility="{Binding IsDownloading,
+                                                   Converter={StaticResource BoolToVisibility}}">
+                            <ProgressBar Width="70" Height="4" Minimum="0" Maximum="1"
+                                         VerticalAlignment="Center"
+                                         Value="{Binding Progress, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource CaptionText}" Margin="7,0,0,0"
+                                       VerticalAlignment="Center" Text="{Binding ProgressText}" />
+                            <Button Style="{StaticResource IconButton}"
+                                    Command="{Binding CancelDownloadCommand}" ToolTip="Cancel download">
+                              <TextBlock Style="{StaticResource IconText}" FontSize="11"
+                                         Text="{StaticResource GlyphCancel}" />
+                            </Button>
+                          </StackPanel>
+
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                      Visibility="{Binding IsRemuxing,
+                                                   Converter={StaticResource BoolToVisibility}}">
+                            <ProgressBar IsIndeterminate="True" Width="50" Height="4"
+                                         VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource CaptionText}" Margin="7,0,0,0"
+                                       VerticalAlignment="Center" Text="Remuxing" />
+                          </StackPanel>
+
+                          <!--
+                            A failed download used to be a dead end on touch:
+                            Retry lived only on the context menu (unreachable
+                            since press-and-hold was disabled), the Download
+                            button stays hidden while Phase is Failed, and the
+                            phase deliberately survives Refresh. The visible
+                            "Failed" caption matters too — the only explanation
+                            was a tooltip, which touch cannot reach.
+                          -->
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                      Visibility="{Binding IsFailedDownload,
+                                                   Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource IconText}" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppCriticalBrush}"
+                                       Text="{StaticResource GlyphWarning}" />
+                            <TextBlock Style="{StaticResource CaptionText}" Margin="6,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppCriticalBrush}"
+                                       Text="Failed" ToolTip="{Binding Message}" />
+                            <Button Style="{StaticResource IconButton}"
+                                    Command="{Binding RetryDownloadCommand}"
+                                    ToolTip="{Binding Message}"
+                                    AutomationProperties.Name="Retry download">
+                              <TextBlock Style="{StaticResource IconText}"
+                                         Text="{StaticResource GlyphRefresh}" />
+                            </Button>
+                          </StackPanel>
+                        </Grid>
+
+                        <!--
+                          Delete is also on the context menu, but press-and-hold
+                          is a poor way to reach a destructive action and is the
+                          only route a touchscreen user has. Confirmation dialog
+                          still guards it.
+                        -->
+                        <Button Grid.Column="3" Style="{StaticResource IconButton}"
+                                VerticalAlignment="Center" Margin="0,0,8,0"
+                                Click="OnDelete" Tag="{Binding}" ToolTip="Delete recording…">
+                          <TextBlock Style="{StaticResource IconText}"
+                                     Text="{StaticResource GlyphDelete}" />
+                        </Button>
+
+                        <Button Grid.Column="4" VerticalAlignment="Center"
+                                Padding="{DynamicResource RowButtonPadding}"
+                                Command="{Binding PlayCommand}">
+                          <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" FontSize="12" Margin="0,0,6,0"
+                                       Text="{StaticResource GlyphPlay}" />
+                            <TextBlock Text="Play" />
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                Visibility="{Binding ShowRecordingsEmptyState, Converter={StaticResource BoolToVisibility}}">
+      <TextBlock Style="{StaticResource IconText}" FontSize="28" Opacity="0.5"
+                 Text="{StaticResource GlyphVideo}" />
+      <TextBlock Style="{StaticResource HeadlineText}" HorizontalAlignment="Center" Margin="0,10,0,0"
+                 Text="No recordings" />
+    </StackPanel>
+  </Grid>
+</UserControl>
