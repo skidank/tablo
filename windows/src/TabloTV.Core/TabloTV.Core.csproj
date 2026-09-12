@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Deliberately platform-agnostic (net9.0, not net9.0-windows): everything in
+    here is REST plumbing, HLS parsing and sockets, so it builds and runs on the
+    Mac the port is developed on. That's what lets Tools/TabloTV.Probe exercise
+    it against the real device without a Windows machine in the loop.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

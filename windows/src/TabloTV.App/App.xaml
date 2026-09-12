@@ -1,0 +1,41 @@
+<Application x:Class="TabloTV.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!--
+          Fluent supplies the modern control templates (.NET 9 ships it in
+          PresentationFramework.Fluent). The palette dictionary is merged at
+          runtime in App.xaml.cs so it can follow the system light/dark setting.
+        -->
+        <ResourceDictionary Source="pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.xaml" />
+        <ResourceDictionary Source="Theme/Icons.xaml" />
+        <ResourceDictionary Source="Theme/Converters.xaml" />
+        <ResourceDictionary Source="Theme/Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!--
+        Cancel Fluent's implicit Window style.
+
+        Fluent's Window style installs a custom template (caption strip, chrome,
+        backdrop). That is fine on our own windows, but LibVLCSharp's VideoView
+        hosts the player's controls bar in an *internal* transparent Window
+        (ForegroundWindow) that sets no Style of its own — so the implicit style
+        found it too, and drew an opaque Fluent caption band across the top of
+        the video, repainting on every overlay re-alignment. It also offset the
+        overlay's content, putting the controls' hit area out of register with
+        what was on screen.
+
+        A resource declared directly here outranks the merged dictionaries, so
+        this empty style wins and every Window falls back to WPF's default
+        template. Our windows set their own Background/Foreground locally, and
+        ForegroundWindow keeps its local Transparent, so nothing else changes.
+        Fluent's control templates (Button, Slider, ListBox, ProgressBar…) are
+        untouched — those are what we actually want from it.
+      -->
+      <Style TargetType="{x:Type Window}" />
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

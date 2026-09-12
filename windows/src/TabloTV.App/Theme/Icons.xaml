@@ -1,0 +1,48 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+  <!--
+    Icons come from Segoe Fluent Icons (Windows 11), falling back to Segoe MDL2
+    Assets (Windows 10) and then Segoe UI Symbol. Only codepoints that exist in
+    both MDL2 and Fluent are used here.
+
+    Three icons are drawn as geometry instead: skip ±30, picture-in-picture and
+    closed captions have no glyph that is reliably present across both fonts, and
+    a missing glyph renders as a blank box rather than degrading gracefully.
+  -->
+  <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Symbol</FontFamily>
+
+  <sys:String x:Key="GlyphPlay">&#xE768;</sys:String>
+  <sys:String x:Key="GlyphPause">&#xE769;</sys:String>
+  <sys:String x:Key="GlyphRefresh">&#xE72C;</sys:String>
+  <sys:String x:Key="GlyphDelete">&#xE74D;</sys:String>
+  <sys:String x:Key="GlyphDownload">&#xE896;</sys:String>
+  <sys:String x:Key="GlyphCancel">&#xE711;</sys:String>
+  <sys:String x:Key="GlyphSettings">&#xE713;</sys:String>
+  <sys:String x:Key="GlyphFolder">&#xE8B7;</sys:String>
+  <sys:String x:Key="GlyphCalendar">&#xE787;</sys:String>
+  <sys:String x:Key="GlyphHistory">&#xE81C;</sys:String>
+  <sys:String x:Key="GlyphVideo">&#xE714;</sys:String>
+  <sys:String x:Key="GlyphCheckMark">&#xE73E;</sys:String>
+  <sys:String x:Key="GlyphWarning">&#xE7BA;</sys:String>
+  <sys:String x:Key="GlyphChevronLeft">&#xE76B;</sys:String>
+  <sys:String x:Key="GlyphChevronRight">&#xE76C;</sys:String>
+  <sys:String x:Key="GlyphFullScreen">&#xE740;</sys:String>
+  <sys:String x:Key="GlyphBackToWindow">&#xE73F;</sys:String>
+  <sys:String x:Key="GlyphVolume">&#xE767;</sys:String>
+  <sys:String x:Key="GlyphMute">&#xE74F;</sys:String>
+
+  <!-- Geometry icons, authored on a 24×24 box. -->
+
+  <!-- Double chevron pointing left, paired with a "30" label in the button. -->
+  <Geometry x:Key="IconSkipBack">M11,5 L4,12 L11,19 M20,5 L13,12 L20,19</Geometry>
+  <Geometry x:Key="IconSkipForward">M13,5 L20,12 L13,19 M4,5 L11,12 L4,19</Geometry>
+
+  <!-- Picture in picture: the frame, plus the inset window bottom-right. -->
+  <Geometry x:Key="IconPictureInPicture">M3,5 L21,5 L21,19 L3,19 Z M12,12 L19,12 L19,17 L12,17 Z</Geometry>
+
+  <!-- Closed captions: rounded frame with two caption lines. -->
+  <Geometry x:Key="IconCaptions">M3,6 L21,6 L21,18 L3,18 Z M6.5,11 L11,11 M6.5,14.5 L14,14.5 M13.5,11 L17.5,11</Geometry>
+
+</ResourceDictionary>

@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <AssemblyName>TabloTV</AssemblyName>
+    <RootNamespace>TabloTV.App</RootNamespace>
+    <ApplicationIcon>Assets\TabloTV.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <Product>TabloTV</Product>
+    <AssemblyTitle>TabloTV</AssemblyTitle>
+    <Company>TabloTV</Company>
+    <Description>Watch live and recorded TV from a legacy Tablo DVR over the local network.</Description>
+    <Version>1.0.0</Version>
+    <Copyright>Local build</Copyright>
+
+    <!-- Lets this Windows-only app be built from the macOS the port lives on. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibVLCSharp" Version="3.9.5" />
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.5" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TabloTV.Core\TabloTV.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    VideoLAN.LibVLC.Windows ships both win-x86 and win-x64 natives no matter
+    which RID is being published, and LibVLCSharp only ever loads the one
+    matching the process. The unused copy is ~95 MB — close to a third of the
+    whole payload — so drop it from the publish output.
+  -->
+  <Target Name="TrimUnusedLibVlcArchitecture" AfterTargets="Publish"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <ItemGroup>
+      <_UnusedLibVlc Include="$(PublishDir)libvlc/win-x86/**/*" />
+    </ItemGroup>
+    <Delete Files="@(_UnusedLibVlc)" />
+    <RemoveDir Directories="$(PublishDir)libvlc/win-x86" />
+    <Message Importance="high" Text="Trimmed unused 32-bit LibVLC natives from the publish output." />
+  </Target>
+
+</Project>

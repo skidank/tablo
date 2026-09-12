@@ -1,0 +1,299 @@
+<UserControl x:Class="TabloTV.App.Views.GuideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="clr-namespace:TabloTV.App.Controls"
+             xmlns:views="clr-namespace:TabloTV.App.Views"
+             x:Name="Root">
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Paging header -->
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="16,0,12,8">
+      <Button x:Name="PrevButton" Style="{StaticResource IconButton}" Click="OnPrevPage"
+              ToolTip="Earlier">
+        <TextBlock Style="{StaticResource IconText}" Text="{StaticResource GlyphChevronLeft}" />
+      </Button>
+      <Button Content="Now" Click="OnNowPage" Margin="4,0" Padding="12,4" />
+      <Button x:Name="NextButton" Style="{StaticResource IconButton}" Click="OnNextPage"
+              ToolTip="Later">
+        <TextBlock Style="{StaticResource IconText}" Text="{StaticResource GlyphChevronRight}" />
+      </Button>
+
+      <TextBlock Margin="14,0,0,0" VerticalAlignment="Center"
+                 FontSize="14" FontWeight="SemiBold"
+                 Foreground="{DynamicResource AppTextPrimaryBrush}">
+        <TextBlock.Text>
+          <MultiBinding Converter="{StaticResource WindowRange}">
+            <Binding Path="WindowStart" ElementName="Root" />
+            <Binding Path="WindowEnd" ElementName="Root" />
+          </MultiBinding>
+        </TextBlock.Text>
+      </TextBlock>
+
+      <ProgressBar IsIndeterminate="True" Width="70" Height="3" Margin="14,0,0,0"
+                   VerticalAlignment="Center"
+                   Visibility="{Binding IsGuideLoading, Converter={StaticResource BoolToVisibility}}" />
+    </StackPanel>
+
+    <!-- Time ruler -->
+    <Grid Grid.Row="1" Margin="16,0,12,2" Height="18">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="96" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <UniformGrid Grid.Column="1" Rows="1" Columns="4">
+        <TextBlock x:Name="Slot0" Style="{StaticResource Caption2Text}" Margin="2,0,0,0" />
+        <TextBlock x:Name="Slot1" Style="{StaticResource Caption2Text}" Margin="2,0,0,0" />
+        <TextBlock x:Name="Slot2" Style="{StaticResource Caption2Text}" Margin="2,0,0,0" />
+        <TextBlock x:Name="Slot3" Style="{StaticResource Caption2Text}" Margin="2,0,0,0" />
+      </UniformGrid>
+    </Grid>
+
+    <Border Grid.Row="2" Height="1" Background="{DynamicResource AppDividerBrush}" Margin="16,0,12,0" />
+
+    <!-- Empty / loading states -->
+    <Grid Grid.Row="3"
+          Visibility="{Binding GuideRows.Count, Converter={StaticResource EmptyToVisibility}}">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Visibility="{Binding IsGuideLoading, Converter={StaticResource BoolToVisibility}}">
+          <ProgressBar IsIndeterminate="True" Width="160" Height="3" />
+          <TextBlock Style="{StaticResource CaptionText}" Text="Loading guide…"
+                     HorizontalAlignment="Center" Margin="0,10,0,0" />
+        </StackPanel>
+        <StackPanel Visibility="{Binding IsGuideLoading, Converter={StaticResource BoolToVisibility},
+                                         ConverterParameter=Invert}">
+          <TextBlock Style="{StaticResource IconText}" FontSize="30" Opacity="0.5"
+                     Text="{StaticResource GlyphCalendar}" />
+          <TextBlock Style="{StaticResource CaptionText}" Text="No guide data"
+                     HorizontalAlignment="Center" Margin="0,10,0,10" />
+          <Button Content="Load Guide" Command="{Binding LoadGuideCommand}"
+                  HorizontalAlignment="Center" Padding="14,5" />
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+
+    <!-- Grid -->
+    <Grid Grid.Row="3"
+          Visibility="{Binding GuideRows.Count, Converter={StaticResource EmptyToVisibility},
+                               ConverterParameter=Invert}">
+      <!--
+        PanningMode is the difference between working and not working on a
+        touchscreen: WPF defaults it to None, so a finger drag is promoted to a
+        mouse drag over the content and the list simply never scrolls.
+
+        "Both", not "VerticalOnly", because VerticalOnly forces the manipulation
+        to ManipulationModes.TranslateY and the X translation is then structurally
+        zero — which made swipe-to-page dead code. HorizontalScrollBarVisibility
+        is Disabled, so ScrollableWidth is 0 and nothing actually scrolls
+        sideways; only the horizontal *reading* is restored.
+      -->
+      <ScrollViewer x:Name="RowScroller"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled"
+                    PanningMode="Both"
+                    PanningDeceleration="0.001"
+                    PanningRatio="1"
+                    ManipulationBoundaryFeedback="OnManipulationBoundaryFeedback"
+                    Padding="16,4,12,8">
+        <!--
+          The now-line lives inside the scrolled content (like the macOS
+          overlay), so it spans the full row stack and stays aligned with the
+          cells no matter how the scrollbar changes the available width.
+        -->
+        <Grid x:Name="RowsHost" SizeChanged="OnRowsHostSizeChanged">
+        <!--
+          No VirtualizingPanel settings here: this ItemsControl has no ScrollViewer
+          in its template and RowScroller measures it with infinite height, so a
+          VirtualizingStackPanel would realize every container anyway. The markup
+          only advertised an optimization that could never run. Realizing all ~25
+          rows up front is cheap and keeps the in-content now-line overlay simple.
+        -->
+        <ItemsControl ItemsSource="{Binding GuideRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Grid Height="{DynamicResource GuideRowHeight}" Margin="0,1">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="96" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!--
+                  The channel label tunes directly — works even before this row's
+                  guide data has arrived.
+                -->
+                <Button Grid.Column="0"
+                        Style="{StaticResource ChannelLabelButton}"
+                        Command="{Binding WatchCommand}"
+                        ToolTip="{Binding WatchTooltip}">
+                  <Grid>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Style="{StaticResource CaptionText}"
+                                 FontWeight="Bold"
+                                 Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                 Text="{Binding DisplayNumber}" />
+                      <TextBlock Style="{StaticResource Caption2Text}" Text="{Binding DisplayName}" />
+                    </StackPanel>
+                  </Grid>
+                </Button>
+
+                <Grid Grid.Column="1" Margin="2,0,0,0">
+                  <!--
+                    Per-row placeholder until this channel's cells arrive. Gated
+                    on the guide still loading as well as the row being empty:
+                    a channel that legitimately has no airings (or whose fetch
+                    failed) would otherwise show a grey loading bar forever,
+                    while the header spinner says loading finished.
+                  -->
+                  <Border CornerRadius="5" Background="{DynamicResource AppSurfaceBrush}" Opacity="0.5">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                          <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                              <Condition Binding="{Binding IsAwaitingData}" Value="True" />
+                              <Condition Binding="{Binding DataContext.IsGuideLoading,
+                                         RelativeSource={RelativeSource AncestorType={x:Type views:GuideView}}}"
+                                         Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                          </MultiDataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                  </Border>
+
+                  <ItemsControl ItemsSource="{Binding Airings}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <ctl:GuideRowPanel
+                          WindowStart="{Binding WindowStart,
+                                        RelativeSource={RelativeSource AncestorType={x:Type views:GuideView}}}"
+                          WindowEnd="{Binding WindowEnd,
+                                      RelativeSource={RelativeSource AncestorType={x:Type views:GuideView}}}"
+                          MinimumCellWidth="{DynamicResource GuideMinCellWidth}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Click="OnCellClick" Tag="{Binding}">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto" />
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Style="{StaticResource Caption2Text}" FontSize="8"
+                                       VerticalAlignment="Center" Margin="0,0,3,0"
+                                       Text="{StaticResource GlyphChevronLeft}"
+                                       FontFamily="{DynamicResource IconFont}">
+                              <TextBlock.Visibility>
+                                <MultiBinding Converter="{StaticResource OutsideWindow}" ConverterParameter="Before">
+                                  <Binding Path="Start" />
+                                  <Binding Path="WindowStart"
+                                           RelativeSource="{RelativeSource AncestorType={x:Type views:GuideView}}" />
+                                </MultiBinding>
+                              </TextBlock.Visibility>
+                            </TextBlock>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <!--
+                                Grid, not a horizontal StackPanel: a StackPanel
+                                measures children with infinite width, so the
+                                title never ellipsizes and the record dot gets
+                                arranged past the cell edge where the button's
+                                ClipToBounds cuts it off — a scheduled programme
+                                with a long title showed no indicator at all.
+                              -->
+                              <Grid>
+                                <Grid.ColumnDefinitions>
+                                  <ColumnDefinition Width="*" />
+                                  <ColumnDefinition Width="Auto" />
+                                  <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" x:Name="CellTitle"
+                                           Style="{StaticResource CaptionText}"
+                                           Foreground="{DynamicResource AppTextPrimaryBrush}"
+                                           Text="{Binding ShowTitle}" />
+                                <Ellipse Grid.Column="1" Width="6" Height="6" Margin="5,0,0,0"
+                                         VerticalAlignment="Center"
+                                         Fill="{DynamicResource AppRecordBrush}"
+                                         Visibility="{Binding IsScheduled,
+                                                      Converter={StaticResource BoolToVisibility}}" />
+                                <Ellipse Grid.Column="2" Width="6" Height="6" Margin="5,0,0,0"
+                                         VerticalAlignment="Center"
+                                         Fill="{DynamicResource AppWarningBrush}"
+                                         Visibility="{Binding IsConflicted,
+                                                      Converter={StaticResource BoolToVisibility}}" />
+                              </Grid>
+                              <TextBlock Style="{StaticResource Caption2Text}"
+                                         Text="{Binding EpisodeTitle}"
+                                         Visibility="{Binding EpisodeTitle,
+                                                      Converter={StaticResource NullToVisibility}}" />
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="2" Style="{StaticResource Caption2Text}" FontSize="8"
+                                       VerticalAlignment="Center" Margin="3,0,0,0"
+                                       Text="{StaticResource GlyphChevronRight}"
+                                       FontFamily="{DynamicResource IconFont}">
+                              <TextBlock.Visibility>
+                                <MultiBinding Converter="{StaticResource OutsideWindow}" ConverterParameter="After">
+                                  <Binding Path="End" />
+                                  <Binding Path="WindowEnd"
+                                           RelativeSource="{RelativeSource AncestorType={x:Type views:GuideView}}" />
+                                </MultiBinding>
+                              </TextBlock.Visibility>
+                            </TextBlock>
+                          </Grid>
+
+                          <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource GuideCellButton}">
+                              <Style.Triggers>
+                                <DataTrigger Value="True">
+                                  <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource IsOnNow}">
+                                      <Binding Path="Start" />
+                                      <Binding Path="End" />
+                                      <Binding Path="Now"
+                                               RelativeSource="{RelativeSource AncestorType={x:Type views:GuideView}}" />
+                                    </MultiBinding>
+                                  </DataTrigger.Binding>
+                                  <Setter Property="Background" Value="{DynamicResource AppOnNowBrush}" />
+                                  <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Button.Style>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+          <Canvas IsHitTestVisible="False" ClipToBounds="True">
+            <Rectangle x:Name="NowLine" Width="1.5" Fill="{DynamicResource AppRecordBrush}"
+                       Visibility="Collapsed" />
+          </Canvas>
+        </Grid>
+      </ScrollViewer>
+    </Grid>
+
+    <!-- Programme detail popover -->
+    <Popup x:Name="DetailPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+           PopupAnimation="Fade">
+      <views:AiringDetailView x:Name="DetailView" />
+    </Popup>
+  </Grid>
+</UserControl>

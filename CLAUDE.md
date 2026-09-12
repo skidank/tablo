@@ -35,8 +35,40 @@ Single module in `Sources/TabloTV/`. The flow: views → `AppModel` (one `@MainA
 - **GuideView.swift** — EPG grid: fixed 2-hour window paged over 24h of loaded data; cells positioned proportionally in a `GeometryReader`/`ZStack` per row. Renders rows as soon as channels are known; cells fill in per-batch as guide data arrives.
 - Watch positions sync **back to the Tablo** (`PATCH {path} {"position": n}` every 30s + on stop), so resume state is shared with official apps; `localPositions` overlays them until the next refresh.
 
+## Windows port (`windows/`)
+
+A feature-parity C#/.NET 9 WPF port lives in `windows/`, with its own
+[README](windows/README.md). It is a **separate implementation, not a shared
+core** — the two apps talk to the same device but share no code.
+
+- **`windows/src/TabloTV.Core`** targets plain `net9.0` (no WPF), on purpose:
+  it's the client, models, downloader and `LivePlaylistProxy`, so all of it
+  builds and runs on macOS. `windows/tools/TabloTV.Probe` exercises it against a
+  real device (`dotnet run -- <host> api|proxy|download-plan`) — that is how the
+  port's networking gets verified without a Windows machine.
+- **`windows/src/TabloTV.App`** is the WPF layer. `AppModel` keeps the same two
+  staleness defences as the Swift one (cancel-and-replace refresh, generation-
+  counted guide loads); `PlayerWindow` keeps the live-edge extrapolation,
+  go-live pursuit, paused-only keepalive, and capped auto-restart.
+- **Playback is LibVLC**, not Media Foundation: Windows' built-in HLS
+  (`AdaptiveMediaSource`) does not handle `EXT-X-BYTERANGE` segments, which is
+  exactly how the Tablo serves both live and recordings.
+- **The whole thing cross-builds from macOS.** `windows/build.sh` publishes a
+  self-contained `win-x64` binary (WPF compiles off-Windows thanks to
+  `EnableWindowsTargeting`) and compiles the Inno Setup installer in Docker.
+  Output: `windows/dist/TabloTV-Setup-<version>.exe`.
+- Platform substitutions (no AirPlay; PiP becomes an always-on-top mini player)
+  are listed in the Windows README — check there before "fixing" a difference.
+
 ## Tablo API knowledge (verified against the device)
 
+- **Every request must carry a `User-Agent` header.** Without one the firmware
+  answers `403 {"code":"forbidden", ... "User-Agent header missing or invalid"}`
+  — on *all* endpoints, including `/images/{id}` and the `:80` streams. Any
+  non-empty value is accepted. The macOS app never had to set this because
+  URLSession supplies one; anything else (curl -H "User-Agent:", .NET
+  `HttpClient`, WPF's remote `BitmapImage`) must set it explicitly or nothing
+  works at all.
 - Local REST on `:8885`; HLS playlists served by the device on `:80`. `POST {item}/watch` → `playlist_url`.
 - Live HLS is an event-style **growing** playlist: `EXT-X-MEDIA-SEQUENCE` stays 1 and 1-second byte-range segments accumulate; everything since tune-in stays fetchable, and the tuner keeps transcoding while nothing is downloaded — so in-session pause/rewind works. Re-tuning the same channel can return the *same* variant playlist with the buffer intact (the buffer belongs to the tuner, not the session token), but don't rely on it — live playback always starts at the edge.
 - **Segments span multiple `/stream/segw.ts?<token>` files, not one.** The device rotates to a fresh `segw.ts` (new token) roughly every ~300 segments (~5 min); the playlist references all of them via the per-segment URI, and **each file's `EXT-X-BYTERANGE` offsets restart at 0**. So a byte offset is only meaningful paired with its file's URI — never assume a single monotonic offset space across the playlist (doing so plays bytes from the wrong file → old content on the current timeline; this is what `LivePlaylistProxy` is careful about).
