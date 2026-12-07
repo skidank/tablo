@@ -16,6 +16,8 @@ make clean
 
 There are no tests. Quick compile check: `swift build`.
 
+App icon: `Support/Icon/AppIcon.svg` is the source; `Support/Icon/make-icns.sh` (needs `rsvg-convert`) regenerates the checked-in `Support/AppIcon.icns`. The Windows port draws the same design in `windows/tools/make-icon.py` — change both together.
+
 **The app must run from the `.app` bundle, not `swift run`** — the Tablo speaks plain HTTP, and only the bundle's `Support/Info.plist` carries the App Transport Security exception (`NSAllowsArbitraryLoads`) that permits it.
 
 ## Verifying API behavior

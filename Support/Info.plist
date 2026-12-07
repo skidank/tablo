@@ -10,6 +10,8 @@
 	<string>local.mike.tablotv</string>
 	<key>CFBundleExecutable</key>
 	<string>TabloTV</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
