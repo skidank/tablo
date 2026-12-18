@@ -52,7 +52,7 @@ final class AppModel: ObservableObject {
 
     // Seeded from the persisted setting so early callers (e.g. the Guide,
     // which loads at launch) don't race the first refresh for a valid host.
-    private(set) var host: String = UserDefaults.standard.string(forKey: "tabloHost") ?? "192.168.50.27"
+    private(set) var host: String = UserDefaults.standard.string(forKey: "tabloHost") ?? ""
     private var refreshTask: Task<Void, Never>?
 
     var client: TabloClient { TabloClient(host: host) }
@@ -83,8 +83,18 @@ final class AppModel: ObservableObject {
             hardDrives = []
             loadGuide(force: true)
         }
-        isLoading = true
         errorMessage = nil
+        // No address yet (first launch): nothing to load, and not an error —
+        // ContentView opens Settings so the user can enter one.
+        if host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            serverInfo = nil
+            channels = []
+            recordings = []
+            upcoming = []
+            isLoading = false
+            return
+        }
+        isLoading = true
         do {
             let client = TabloClient(host: host)
             async let info = client.serverInfo()

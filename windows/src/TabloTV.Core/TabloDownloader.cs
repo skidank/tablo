@@ -365,6 +365,9 @@ public sealed class TabloDownloader
     /// <summary>
     /// Locate ffmpeg: PATH first, then the places the common Windows installers
     /// put it. Optional — a missing ffmpeg just leaves the playable .ts.
+    /// Only locations a standard user can't plant a binary in (or the user's own
+    /// profile) are probed: C:\ffmpeg is deliberately absent, since any account
+    /// can create it and the exe would then run as whoever downloads next.
     /// </summary>
     public static string? FindFFmpeg()
     {
@@ -398,7 +401,6 @@ public sealed class TabloDownloader
         string[] candidates = OperatingSystem.IsWindows()
             ?
             [
-                @"C:\ffmpeg\bin\ffmpeg.exe",
                 @"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
                 @"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
                 Path.Combine(local, @"Microsoft\WinGet\Links\ffmpeg.exe"),

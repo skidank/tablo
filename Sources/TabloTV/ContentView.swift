@@ -17,7 +17,8 @@ enum SidebarItem: String, Hashable, CaseIterable {
 
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
-    @AppStorage("tabloHost") private var host = "192.168.50.27"
+    @AppStorage("tabloHost") private var host = ""
+    @Environment(\.openSettings) private var openSettings
     @State private var selection: SidebarItem? = .guide
 
     var body: some View {
@@ -52,6 +53,11 @@ struct ContentView: View {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
             model.refresh(host: host)
+            // There's no default address, so first launch goes straight to
+            // Settings to ask for one.
+            if host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                openSettings()
+            }
         }
         .onChange(of: host) {
             model.refresh(host: host, debounce: true)

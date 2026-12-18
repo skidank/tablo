@@ -14,7 +14,7 @@ make run    # make app + open the bundle
 make clean
 ```
 
-There are no tests. Quick compile check: `swift build`.
+Quick compile check: `swift build`. Unit tests (no device needed): `swift test`.
 
 App icon: `Support/Icon/AppIcon.svg` is the source; `Support/Icon/make-icns.sh` (needs `rsvg-convert`) regenerates the checked-in `Support/AppIcon.icns`. The Windows port draws the same design in `windows/tools/make-icon.py` — change both together.
 

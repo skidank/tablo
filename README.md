@@ -3,6 +3,9 @@
 A native macOS app for watching live and recorded TV from a legacy Tablo DVR,
 entirely over the local network — no tablotv.com account or cloud services involved.
 
+> TabloTV is an independent project. It is not affiliated with, endorsed by,
+> or supported by Tablo, Nuvyyo or Scripps. Tablo is a trademark of its owner.
+
 There is also a feature-identical **Windows** version in [`windows/`](windows/),
 built with C#/.NET 9, WPF and LibVLC, and shipped as a single self-contained
 installer. See [windows/README.md](windows/README.md).
@@ -35,8 +38,8 @@ make run        # builds build/TabloTV.app and opens it
 
 Requires Xcode (or Command Line Tools) with Swift 5.10+.
 
-The Tablo's IP defaults to `192.168.50.27` and can be changed in
-**TabloTV → Settings…** (⌘,).
+On first launch the app opens **TabloTV → Settings…** (⌘,) to ask for your
+Tablo's IP address; you can change it there later.
 
 ## Notes
 

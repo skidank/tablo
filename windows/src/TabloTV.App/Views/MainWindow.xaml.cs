@@ -43,8 +43,16 @@ public partial class MainWindow : Window
         UpdateStorageFooter();
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e) =>
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
         _model?.Refresh(_model.Settings.TabloHost);
+        // There's no default address, so first launch goes straight to
+        // Settings to ask for one.
+        if (_model is not null && string.IsNullOrWhiteSpace(_model.Settings.TabloHost))
+        {
+            OnSettingsClick(this, e);
+        }
+    }
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -190,7 +190,10 @@ final class LivePlaylistProxy: @unchecked Sendable {
 
     /// Parse `s` (percent-encoded source URL), `o` (offset) and `l` (length)
     /// from a `/seg?s=…&o=…&l=…` request path.
-    private static func parseSeg(_ path: String) -> (source: URL, offset: Int, length: Int)? {
+    /// Out-of-bounds `o`/`l` are rejected (404): any local process can reach
+    /// this port, and an unchecked huge value would overflow the reader's
+    /// offset arithmetic and crash the app.
+    static func parseSeg(_ path: String) -> (source: URL, offset: Int, length: Int)? {
         guard let query = path.split(separator: "?").dropFirst().first else { return nil }
         var sourceString: String?
         var offset: Int?
@@ -206,7 +209,8 @@ final class LivePlaylistProxy: @unchecked Sendable {
             }
         }
         guard let sourceString, let source = URL(string: sourceString),
-              let offset, offset >= 0, let length, length > 0 else { return nil }
+              let offset, let length,
+              TabloClient.isValidByteRange(offset: offset, length: length) else { return nil }
         return (source, offset, length)
     }
 

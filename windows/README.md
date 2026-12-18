@@ -4,6 +4,9 @@ A native Windows app for watching live and recorded TV from a legacy Tablo DVR,
 entirely over the local network — no tablotv.com account or cloud services
 involved. Feature-for-feature port of the macOS SwiftUI app in `../Sources`.
 
+> TabloTV is an independent project. It is not affiliated with, endorsed by,
+> or supported by Tablo, Nuvyyo or Scripps. Tablo is a trademark of its owner.
+
 - **UI**: C# / .NET 9 / WPF, using the Fluent theme shipped in .NET 9.
 - **Playback**: LibVLC (via LibVLCSharp), which handles the Tablo's
   byte-range MPEG-TS HLS, its growing live event playlists, embedded CEA-608
@@ -21,8 +24,8 @@ Because the installer isn't code-signed, SmartScreen shows a
 "Windows protected your PC" dialog on first run — choose **More info → Run
 anyway**. Signing it would require a code-signing certificate.
 
-On first launch, set your Tablo's IP under the gear icon if it isn't the default
-`192.168.50.27`.
+On first launch the app opens Settings to ask for your Tablo's IP address; you
+can change it later under the gear icon.
 
 ## Build
 
@@ -46,7 +49,11 @@ Requirements:
   curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 9.0
   ```
 - **Docker**, only for the installer step. Inno Setup is Windows-only, so it
-  runs in the `amake/innosetup` image under Wine.
+  runs in the `amake/innosetup` image under Wine. `build.sh` pins that image by
+  digest (`INNOSETUP_IMAGE`), so an upstream change can't alter the installer
+  unnoticed. To upgrade: `docker pull amake/innosetup:innosetup6`, take the
+  digest from `docker image ls --digests amake/innosetup`, put it in
+  `INNOSETUP_IMAGE`, and check the built installer before shipping it.
 
 To build on Windows instead, use `build.ps1` (needs the .NET 9 SDK and
 `winget install JRSoftware.InnoSetup`).
@@ -219,3 +226,7 @@ what they are — don't "tidy" them without re-running the probe:
   useful diagnostic, which is a bad trade for ~14 MB.
 - Settings live in `%APPDATA%\TabloTV\settings.json` and deliberately survive
   uninstall.
+- The bundled LibVLC and LibVLCSharp are LGPL-2.1; their notices, source links
+  and the license text are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt),
+  which every publish copies next to `TabloTV.exe` along with the app's own
+  `LICENSE.txt`. Update it when bumping those package versions.

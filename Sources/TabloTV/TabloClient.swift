@@ -158,11 +158,30 @@ struct TabloClient {
     /// Parse an `#EXT-X-BYTERANGE:` line's value: `length[@offset]`. The offset is
     /// optional — per the HLS spec a missing one continues after the previous
     /// range of the same resource. Shared by the downloader and the live proxy.
+    ///
+    /// Values outside `isValidByteRange` are rejected: they come from the
+    /// network, and offset/length arithmetic downstream would otherwise trap on
+    /// overflow and crash the app.
     static func parseByteRange(_ line: String) -> (length: Int, offset: Int?)? {
         let spec = line.dropFirst("#EXT-X-BYTERANGE:".count)
         let parts = spec.split(separator: "@")
         guard let length = parts.first.flatMap({ Int($0) }) else { return nil }
-        return (length, parts.count > 1 ? Int(parts[1]) : nil)
+        var offset: Int?
+        if parts.count > 1 {
+            guard let o = Int(parts[1]) else { return nil }
+            offset = o
+        }
+        guard isValidByteRange(offset: offset ?? 0, length: length) else { return nil }
+        return (length, offset)
+    }
+
+    /// Far above anything a Tablo serves (segments are ~1 MB, files a few GB),
+    /// yet small enough that sums of offsets and lengths can never overflow `Int`.
+    static let maxByteRangeOffset = 1 << 44   // 16 TiB
+    static let maxByteRangeLength = 1 << 32   // 4 GiB
+
+    static func isValidByteRange(offset: Int, length: Int) -> Bool {
+        (0...maxByteRangeOffset).contains(offset) && (1...maxByteRangeLength).contains(length)
     }
 
     // MARK: - Plumbing

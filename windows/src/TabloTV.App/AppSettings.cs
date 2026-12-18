@@ -14,7 +14,7 @@ namespace TabloTV.App;
 /// </summary>
 public sealed class AppSettings : ObservableObject
 {
-    public const string DefaultHost = "192.168.50.27";
+    public const string DefaultHost = "";
 
     private static readonly string Directory =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TabloTV");
@@ -106,9 +106,8 @@ public sealed class AppSettings : ObservableObject
                     // System.Text.Json assigns JSON nulls straight through the
                     // setter regardless of nullable annotations, so a truncated
                     // or hand-edited file can leave these null. Repaired here
-                    // rather than in the setter, so a user who clears the host in
-                    // Settings still gets the explicit "not a valid address"
-                    // error instead of silently reverting to the default.
+                    // rather than in the setter. An empty host means "not set
+                    // yet": MainWindow opens Settings to ask for it.
                     loaded._tabloHost ??= DefaultHost;
                     loaded._downloadDirectory ??= string.Empty;
                     loaded._loaded = true;
