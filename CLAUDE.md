@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A native macOS SwiftUI app (SwiftPM executable, no Xcode project) for watching live and recorded TV from a **legacy Tablo DVR** entirely over the LAN — no tablotv.com services. The target device is a Tablo DUAL 128GB (firmware 2.2.60) at `192.168.50.27` (user-configurable via `@AppStorage("tabloHost")`).
+A native macOS SwiftUI app (SwiftPM executable, no Xcode project) for watching live and recorded TV from a **legacy Tablo DVR** entirely over the LAN — no tablotv.com services. Developed and tested against a Tablo DUAL 128GB (firmware 2.2.60). There is no default device address: the user enters it on first launch (`@AppStorage("tabloHost")`; Windows: `%APPDATA%\TabloTV\settings.json`).
 
 ## Build & run
 

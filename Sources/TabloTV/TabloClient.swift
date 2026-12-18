@@ -20,7 +20,7 @@ struct TabloClient {
         comps.host = h
         comps.port = 8885
         guard !h.isEmpty, let url = comps.url else {
-            throw TabloError(message: "“\(host)” is not a valid Tablo address. Enter the device's IP, e.g. 192.168.50.27.")
+            throw TabloError(message: "“\(host)” is not a valid Tablo address. Enter the device's IP, e.g. 192.168.1.50.")
         }
         return url
     }

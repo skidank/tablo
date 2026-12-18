@@ -59,15 +59,19 @@ final class AppModel: ObservableObject {
 
     /// Cancels any in-flight refresh so a stale (old-host or slow) load can
     /// never overwrite newer data. `debounce` is used while the user types.
-    func refresh(host: String, debounce: Bool = false) {
+    /// Returns the refresh task so tests can await it.
+    @discardableResult
+    func refresh(host: String, debounce: Bool = false) -> Task<Void, Never> {
         refreshTask?.cancel()
-        refreshTask = Task {
+        let task = Task {
             if debounce {
                 try? await Task.sleep(for: .milliseconds(600))
                 if Task.isCancelled { return }
             }
             await performRefresh(host: host)
         }
+        refreshTask = task
+        return task
     }
 
     private func performRefresh(host: String) async {
@@ -90,7 +94,12 @@ final class AppModel: ObservableObject {
             serverInfo = nil
             channels = []
             recordings = []
+            localPositions = [:]
+            // An in-flight schedule load for the old host must not land after this.
+            upcomingTask?.cancel()
             upcoming = []
+            upcomingError = nil
+            isUpcomingLoading = false
             isLoading = false
             return
         }
@@ -215,6 +224,13 @@ final class AppModel: ObservableObject {
     /// overwrite the list after the user cancels a recording from it.
     func loadUpcoming() async {
         upcomingTask?.cancel()
+        // No address yet: an empty list, not a "not a valid address" error.
+        if host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            upcoming = []
+            upcomingError = nil
+            isUpcomingLoading = false
+            return
+        }
         let task = Task {
             isUpcomingLoading = true
             defer { if !Task.isCancelled { isUpcomingLoading = false } }
