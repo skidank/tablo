@@ -18,6 +18,8 @@ Quick compile check: `swift build`. Unit tests (no device needed): `swift test`.
 
 App icon: `Support/Icon/AppIcon.svg` is the source; `Support/Icon/make-icns.sh` (needs `rsvg-convert`) regenerates the checked-in `Support/AppIcon.icns`. The Windows port draws the same design in `windows/tools/make-icon.py` — change both together.
 
+Releases: pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml` (tests, universal Mac app stamped via `make app VERSION=…`, Windows installer via `build.ps1` on a Windows runner) and creates a **draft** GitHub Release. Actions there are pinned by commit SHA.
+
 **The app must run from the `.app` bundle, not `swift run`** — the Tablo speaks plain HTTP, and only the bundle's `Support/Info.plist` carries the App Transport Security exception (`NSAllowsArbitraryLoads`) that permits it.
 
 ## Verifying API behavior
@@ -61,6 +63,9 @@ core** — the two apps talk to the same device but share no code.
   Output: `windows/dist/TabloTV-Setup-<version>.exe`.
 - Platform substitutions (no AirPlay; PiP becomes an always-on-top mini player)
   are listed in the Windows README — check there before "fixing" a difference.
+- WPF/LibVLC gotchas, touchscreen rules and measured LibVLC behaviour live in
+  [windows/DEVELOPMENT.md](windows/DEVELOPMENT.md) — read it before touching
+  the player or UI.
 
 ## Tablo API knowledge (verified against the device)
 

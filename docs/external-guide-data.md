@@ -1,5 +1,8 @@
 # External Guide Data Source
 
+> **Status: proposal, not implemented.** This is a design for a possible future
+> feature. Nothing described here exists in the apps today.
+
 ## Goal
 
 Make TabloTV's guide independent of the Tablo device's own cloud-sourced guide
