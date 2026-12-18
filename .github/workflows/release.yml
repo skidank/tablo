@@ -50,7 +50,9 @@ jobs:
 
   windows:
     needs: version
-    runs-on: ubuntu-latest
+    # A real Windows runner with native Inno Setup: build.sh's Docker/Wine path
+    # works locally but Wine can't start inside Docker on GitHub's Linux runners.
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -59,8 +61,15 @@ jobs:
       - name: Self-test
         working-directory: windows/tools/TabloTV.Probe
         run: dotnet run -- selftest
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
       - name: Build installer
-        run: windows/build.sh --version=${{ needs.version.outputs.version }}
+        shell: pwsh
+        run: windows/build.ps1 -Version ${{ needs.version.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
