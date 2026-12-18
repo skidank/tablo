@@ -23,4 +23,19 @@ struct EmptyHostTests {
         #expect(model.upcoming.isEmpty)
         #expect(model.isUpcomingLoading == false)
     }
+
+    /// Clearing the address drops the previous device's schedule error (and,
+    /// via the same branch, cancels any schedule load still in flight).
+    @Test func clearingTheHostClearsAStaleScheduleError() async {
+        let model = AppModel()
+        // "::" is non-empty but sanitizes to no host, so the load fails fast
+        // with an error, standing in for a real device that failed.
+        await model.refresh(host: "::").value
+        await model.loadUpcoming()
+        #expect(model.upcomingError != nil)
+
+        await model.refresh(host: "").value
+        #expect(model.upcomingError == nil)
+        #expect(model.upcoming.isEmpty)
+    }
 }
