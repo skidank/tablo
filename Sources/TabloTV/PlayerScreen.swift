@@ -78,7 +78,7 @@ struct RoutePickerView: NSViewRepresentable {
 /// Single shared player window; retunes whenever `model.nowPlaying` changes.
 struct PlayerScreen: View {
     @EnvironmentObject private var model: AppModel
-    @AppStorage("tabloHost") private var host = "192.168.50.27"
+    @AppStorage("tabloHost") private var host = ""
     @AppStorage("playerVolume") private var volume = 1.0
 
     @State private var player: AVPlayer?

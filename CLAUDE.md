@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A native macOS SwiftUI app (SwiftPM executable, no Xcode project) for watching live and recorded TV from a **legacy Tablo DVR** entirely over the LAN — no tablotv.com services. The target device is a Tablo DUAL 128GB (firmware 2.2.60) at `192.168.50.27` (user-configurable via `@AppStorage("tabloHost")`).
+A native macOS SwiftUI app (SwiftPM executable, no Xcode project) for watching live and recorded TV from a **legacy Tablo DVR** entirely over the LAN — no tablotv.com services. Developed and tested against a Tablo DUAL 128GB (firmware 2.2.60). There is no default device address: the user enters it on first launch (`@AppStorage("tabloHost")`; Windows: `%APPDATA%\TabloTV\settings.json`).
 
 ## Build & run
 
@@ -14,9 +14,11 @@ make run    # make app + open the bundle
 make clean
 ```
 
-There are no tests. Quick compile check: `swift build`.
+Quick compile check: `swift build`. Unit tests (no device needed): `swift test`.
 
 App icon: `Support/Icon/AppIcon.svg` is the source; `Support/Icon/make-icns.sh` (needs `rsvg-convert`) regenerates the checked-in `Support/AppIcon.icns`. The Windows port draws the same design in `windows/tools/make-icon.py` — change both together.
+
+Releases: pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml` (tests, universal Mac app stamped via `make app VERSION=…`, Windows installer via `build.ps1` on a Windows runner) and creates a **draft** GitHub Release. Actions there are pinned by commit SHA.
 
 **The app must run from the `.app` bundle, not `swift run`** — the Tablo speaks plain HTTP, and only the bundle's `Support/Info.plist` carries the App Transport Security exception (`NSAllowsArbitraryLoads`) that permits it.
 
@@ -61,6 +63,9 @@ core** — the two apps talk to the same device but share no code.
   Output: `windows/dist/TabloTV-Setup-<version>.exe`.
 - Platform substitutions (no AirPlay; PiP becomes an always-on-top mini player)
   are listed in the Windows README — check there before "fixing" a difference.
+- WPF/LibVLC gotchas, touchscreen rules and measured LibVLC behaviour live in
+  [windows/DEVELOPMENT.md](windows/DEVELOPMENT.md) — read it before touching
+  the player or UI.
 
 ## Tablo API knowledge (verified against the device)
 

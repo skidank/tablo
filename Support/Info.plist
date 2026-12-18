@@ -7,7 +7,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>TabloTV</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.mike.tablotv</string>
+	<string>io.github.skidank.tablotv</string>
 	<key>CFBundleExecutable</key>
 	<string>TabloTV</string>
 	<key>CFBundleIconFile</key>

@@ -252,8 +252,20 @@ public sealed class AppModel : ObservableObject
             LoadGuide(force: true);
         }
 
-        IsLoading = true;
         ErrorMessage = null;
+        // No address yet (first launch): nothing to load, and not an error —
+        // MainWindow opens Settings so the user can enter one.
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            ServerInfo = null;
+            Channels.Clear();
+            SetRecordings([]);
+            IsLoading = false;
+            OnPropertyChanged(nameof(IsDisconnected));
+            return;
+        }
+
+        IsLoading = true;
         try
         {
             var client = new TabloClient(host);
@@ -593,6 +605,16 @@ public sealed class AppModel : ObservableObject
         var cts = new CancellationTokenSource();
         _upcomingCts = cts;
         CancellationToken ct = cts.Token;
+
+        // No address yet: an empty list, not a "not a valid address" error.
+        if (string.IsNullOrWhiteSpace(Host))
+        {
+            _upcoming = [];
+            RebuildUpcomingDays();
+            UpcomingError = null;
+            IsUpcomingLoading = false;
+            return;
+        }
 
         IsUpcomingLoading = true;
         try

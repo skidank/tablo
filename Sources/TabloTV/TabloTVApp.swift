@@ -33,7 +33,7 @@ struct TabloTVApp: App {
 }
 
 struct SettingsView: View {
-    @AppStorage("tabloHost") private var host = "192.168.50.27"
+    @AppStorage("tabloHost") private var host = ""
     @AppStorage("downloadDirectory") private var downloadDirectory = ""
     @State private var draft = ""
 

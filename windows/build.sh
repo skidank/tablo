@@ -66,11 +66,16 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
+# Pinned by digest (Inno Setup 6, image built 2026-02-23): this image compiles
+# the installer that ships, so a re-pushed or compromised :latest must not
+# change it silently. To move to a newer image, see "Build" in README.md.
+INNOSETUP_IMAGE="amake/innosetup@sha256:e003376ba818547275fe10c95e2a29be0f2d12d45e9eb8f205b6672dc5685bb1"
+
 echo "==> Compiling the installer (Inno Setup via Docker)"
 mkdir -p dist
 docker run --rm --platform linux/amd64 \
   -v "$PWD:/work" \
-  amake/innosetup \
+  "$INNOSETUP_IMAGE" \
   "installer/tablotv.iss" "/DAppVersion=$VERSION"
 
 SETUP="dist/TabloTV-Setup-$VERSION.exe"

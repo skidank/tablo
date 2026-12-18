@@ -32,6 +32,18 @@
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
   </ItemGroup>
 
+  <!--
+    License notices ship next to TabloTV.exe in every publish (and so in the
+    installer): MIT for the app, LGPL-2.1 and MIT for the bundled LibVLC and
+    .NET runtime, which their licenses require when the binaries are shared.
+  -->
+  <ItemGroup>
+    <None Include="..\..\..\LICENSE" Link="LICENSE.txt"
+          CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt"
+          CopyToPublishDirectory="PreserveNewest" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\TabloTV.Core\TabloTV.Core.csproj" />
   </ItemGroup>

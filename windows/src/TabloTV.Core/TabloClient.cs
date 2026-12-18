@@ -154,7 +154,7 @@ public sealed partial class TabloClient
 
     /// <summary>Always reports the address the user actually typed, not the sanitised form.</summary>
     private TabloException InvalidHost() =>
-        new($"“{Host}” is not a valid Tablo address. Enter the device's IP, e.g. 192.168.50.27.");
+        new($"“{Host}” is not a valid Tablo address. Enter the device's IP, e.g. 192.168.1.50.");
 
     public Uri? ImageUri(int id)
     {

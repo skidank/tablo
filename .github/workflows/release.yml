@@ -1,0 +1,97 @@
+# Builds both apps when a version tag (v1.2.3) is pushed and attaches them to a
+# *draft* GitHub Release. The draft is published by hand after a look: the
+# binaries are unsigned, so a human should see them before anyone downloads.
+#
+# Third-party actions are pinned by commit SHA (tag in the trailing comment) for
+# the same reason windows/build.sh pins its Docker image by digest: what builds
+# the shipped binaries must not change underneath us.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' is not of the form vX.Y.Z"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: version
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unit tests
+        run: swift test
+      - name: Build universal app
+        run: make app VERSION=${{ needs.version.outputs.version }}
+      - name: Zip
+        run: ditto -c -k --keepParent build/TabloTV.app "TabloTV-macOS-${{ needs.version.outputs.version }}.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: TabloTV-macOS-*.zip
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    # A real Windows runner with native Inno Setup: build.sh's Docker/Wine path
+    # works locally but Wine can't start inside Docker on GitHub's Linux runners.
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "9.0.x"
+      - name: Self-test
+        working-directory: windows/tools/TabloTV.Probe
+        run: dotnet run -- selftest
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build installer
+        shell: pwsh
+        run: windows/build.ps1 -Version ${{ needs.version.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: windows/dist/TabloTV-Setup-*.exe
+          if-no-files-found: error
+
+  release:
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --generate-notes \
+            --title "TabloTV ${TAG#v}"
